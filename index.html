@@ -83,6 +83,20 @@
       .row-2 { grid-template-columns: 1fr; }
     }
 
+    .motor-fields {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px 24px;
+    }
+
+    @media (max-width: 1100px) {
+      .motor-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .motor-fields { grid-template-columns: 1fr; }
+    }
+
     .field label {
       display: block;
       font-size: 13px;
@@ -298,7 +312,7 @@
         </div>
         <div class="panel__body">
           <p class="hint">
-            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可填写空载转速/电流、堵转扭矩/电流、最高效率点转速/扭矩/效率等，并可单独折叠。支路数量与顶部选择保持一致。点击「保存电机输入参数」可将当前填写内容写入浏览器本地存储，刷新页面后自动恢复。
+            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可填写空载转速/电流、供电电压、堵转扭矩（N·m / g·cm / mN·m，三栏联动换算）与堵转电流、最高效率点转速/扭矩/电流/效率等，并可单独折叠。支路数量与顶部选择保持一致。点击「保存电机输入参数」可将当前填写内容写入浏览器本地存储，刷新页面后自动恢复。
           </p>
           <div class="motor-toolbar">
             <button type="button" class="btn-add" id="saveMotorParams">保存电机输入参数</button>
@@ -393,6 +407,11 @@
     (function () {
       var MOTOR_STORAGE_KEY = 'gearMotor_motorInput_v1';
       var MOTOR_SNAP_VERSION = 1;
+      /* 堵转扭矩换算：1 g·cm = 9.80665e-5 N·m；1000 mN·m = 1 N·m */
+      var STALL_GCM_TO_NM = 9.80665e-5;
+      var STALL_NM_TO_GCM = 1 / STALL_GCM_TO_NM;
+      var STALL_MNM_TO_NM = 0.001;
+      var STALL_NM_TO_MNM = 1000;
 
       /* --- config: options --- */
       var BRANCH_OPTIONS = [
@@ -447,10 +466,14 @@
         return [
           'n0-speed',
           'n0-current',
+          'voltage',
           'stall-torque',
+          'stall-gcm',
+          'stall-mnm',
           'stall-current',
           'eta-speed',
           'eta-torque',
+          'eta-current',
           'eta-max'
         ];
       }
@@ -464,6 +487,113 @@
         var el = document.getElementById(id);
         if (!el) return;
         el.value = val === undefined || val === null || val === '' ? '' : String(val);
+      }
+
+      function stallTorqueFmt(v, maxDec) {
+        if (v === null || v === undefined || isNaN(v)) return '';
+        var s = Number(v).toFixed(maxDec);
+        if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+        return s;
+      }
+
+      function parseMotorFloat(el) {
+        if (!el || el.value === '' || el.value === null) return null;
+        var v = parseFloat(el.value);
+        return isNaN(v) ? null : v;
+      }
+
+      function stallTorqueIds(i) {
+        var p = 'motor-branch-' + i;
+        return { nm: p + '-stall-torque', gcm: p + '-stall-gcm', mnm: p + '-stall-mnm' };
+      }
+
+      var stallTorqueSyncDepth = 0;
+
+      function syncStallTorqueFromSource(i, source) {
+        var ids = stallTorqueIds(i);
+        var elNm = document.getElementById(ids.nm);
+        var elGcm = document.getElementById(ids.gcm);
+        var elMnm = document.getElementById(ids.mnm);
+        if (!elNm || !elGcm || !elMnm) return;
+
+        stallTorqueSyncDepth++;
+        try {
+          if (source === 'nm') {
+            var nm = parseMotorFloat(elNm);
+            if (nm === null) {
+              elGcm.value = '';
+              elMnm.value = '';
+              return;
+            }
+            elGcm.value = stallTorqueFmt(nm * STALL_NM_TO_GCM, 4);
+            elMnm.value = stallTorqueFmt(nm * STALL_NM_TO_MNM, 4);
+            return;
+          }
+          if (source === 'gcm') {
+            var gcm = parseMotorFloat(elGcm);
+            if (gcm === null) {
+              elNm.value = '';
+              elMnm.value = '';
+              return;
+            }
+            var nmG = gcm * STALL_GCM_TO_NM;
+            elNm.value = stallTorqueFmt(nmG, 8);
+            elMnm.value = stallTorqueFmt(nmG * STALL_NM_TO_MNM, 4);
+            return;
+          }
+          if (source === 'mnm') {
+            var mnm = parseMotorFloat(elMnm);
+            if (mnm === null) {
+              elNm.value = '';
+              elGcm.value = '';
+              return;
+            }
+            var nmM = mnm * STALL_MNM_TO_NM;
+            elNm.value = stallTorqueFmt(nmM, 8);
+            elGcm.value = stallTorqueFmt(nmM * STALL_NM_TO_GCM, 4);
+          }
+        } finally {
+          stallTorqueSyncDepth--;
+        }
+      }
+
+      function normalizeStallTorqueRow(i) {
+        var ids = stallTorqueIds(i);
+        var elNm = document.getElementById(ids.nm);
+        var elGcm = document.getElementById(ids.gcm);
+        var elMnm = document.getElementById(ids.mnm);
+        if (!elNm || !elGcm || !elMnm) return;
+        var nm = parseMotorFloat(elNm);
+        var gcm = parseMotorFloat(elGcm);
+        var mnm = parseMotorFloat(elMnm);
+        if (nm !== null) syncStallTorqueFromSource(i, 'nm');
+        else if (gcm !== null) syncStallTorqueFromSource(i, 'gcm');
+        else if (mnm !== null) syncStallTorqueFromSource(i, 'mnm');
+      }
+
+      function wireStallTorqueInputs(i) {
+        var ids = stallTorqueIds(i);
+        var elNm = document.getElementById(ids.nm);
+        var elGcm = document.getElementById(ids.gcm);
+        var elMnm = document.getElementById(ids.mnm);
+        if (!elNm || !elGcm || !elMnm) return;
+        elNm.addEventListener('input', function () {
+          if (stallTorqueSyncDepth) return;
+          syncStallTorqueFromSource(i, 'nm');
+        });
+        elGcm.addEventListener('input', function () {
+          if (stallTorqueSyncDepth) return;
+          syncStallTorqueFromSource(i, 'gcm');
+        });
+        elMnm.addEventListener('input', function () {
+          if (stallTorqueSyncDepth) return;
+          syncStallTorqueFromSource(i, 'mnm');
+        });
+      }
+
+      function wireAllStallTorqueInputs() {
+        var n = getN();
+        for (var si = 0; si < n; si++) wireStallTorqueInputs(si);
       }
 
       function collectMotorSnapshot() {
@@ -571,28 +701,36 @@
             body.className = 'sub-block__body';
             var bid = 'motor-branch-' + i;
             body.innerHTML =
-              '<div class="row-2">' +
+              '<div class="motor-fields">' +
               '<div class="field"><label for="' + bid + '-n0-speed">空载转速（r/min）</label>' +
               '<input type="number" id="' + bid + '-n0-speed" step="any" min="0" placeholder="r/min" title="单位：r/min"></div>' +
               '<div class="field"><label for="' + bid + '-n0-current">空载电流（A）</label>' +
-              '<input type="number" id="' + bid + '-n0-current" step="any" min="0" placeholder="A" title="单位：A"></div></div>' +
-              '<div class="row-2" style="margin-top:12px">' +
+              '<input type="number" id="' + bid + '-n0-current" step="any" min="0" placeholder="A" title="单位：A"></div>' +
+              '<div class="field"><label for="' + bid + '-voltage">供电电压（V）</label>' +
+              '<input type="number" id="' + bid + '-voltage" step="any" min="0" placeholder="V" title="单位：V"></div>' +
               '<div class="field"><label for="' + bid + '-stall-torque">堵转扭矩（N·m）</label>' +
-              '<input type="number" id="' + bid + '-stall-torque" step="any" min="0" placeholder="N·m" title="单位：N·m"></div>' +
+              '<input type="number" id="' + bid + '-stall-torque" step="any" min="0" placeholder="N·m" title="单位：N·m；与 g·cm、mN·m 自动换算"></div>' +
+              '<div class="field"><label for="' + bid + '-stall-gcm">堵转扭矩（g·cm）</label>' +
+              '<input type="number" id="' + bid + '-stall-gcm" step="any" min="0" placeholder="g·cm" title="单位：g·cm；1 g·cm = 9.80665e-5 N·m"></div>' +
+              '<div class="field"><label for="' + bid + '-stall-mnm">堵转扭矩（mN·m）</label>' +
+              '<input type="number" id="' + bid + '-stall-mnm" step="any" min="0" placeholder="mN·m" title="单位：mN·m；1000 mN·m = 1 N·m"></div>' +
               '<div class="field"><label for="' + bid + '-stall-current">堵转电流（A）</label>' +
-              '<input type="number" id="' + bid + '-stall-current" step="any" min="0" placeholder="A" title="单位：A"></div></div>' +
-              '<div class="row-2" style="margin-top:12px">' +
+              '<input type="number" id="' + bid + '-stall-current" step="any" min="0" placeholder="A" title="单位：A"></div>' +
               '<div class="field"><label for="' + bid + '-eta-speed">最高效率点转速（r/min）</label>' +
               '<input type="number" id="' + bid + '-eta-speed" step="any" min="0" placeholder="r/min" title="单位：r/min"></div>' +
               '<div class="field"><label for="' + bid + '-eta-torque">最高效率点扭矩（N·m）</label>' +
-              '<input type="number" id="' + bid + '-eta-torque" step="any" min="0" placeholder="N·m" title="单位：N·m"></div></div>' +
-              '<div class="field" style="margin-top:12px"><label for="' + bid + '-eta-max">最高效率点效率（%）</label>' +
-              '<input type="number" id="' + bid + '-eta-max" step="0.01" min="0" max="100" placeholder="%" title="0～100，单位：%"></div>';
+              '<input type="number" id="' + bid + '-eta-torque" step="any" min="0" placeholder="N·m" title="单位：N·m"></div>' +
+              '<div class="field"><label for="' + bid + '-eta-current">最高效率点电流（A）</label>' +
+              '<input type="number" id="' + bid + '-eta-current" step="any" min="0" placeholder="A" title="单位：A"></div>' +
+              '<div class="field"><label for="' + bid + '-eta-max">最高效率点效率（%）</label>' +
+              '<input type="number" id="' + bid + '-eta-max" step="0.01" min="0" max="100" placeholder="%" title="0～100，单位：%"></div>' +
+              '</div>';
             wrap.appendChild(head);
             wrap.appendChild(body);
             motorBranchesEl.appendChild(wrap);
           })(j);
         }
+        wireAllStallTorqueInputs();
       }
 
       /* --- render: gear branches --- */
@@ -733,6 +871,7 @@
 
       if (loadedMotor) {
         applyMotorBranchFields(loadedMotor.branches);
+        for (var tj = 0; tj < getN(); tj++) normalizeStallTorqueRow(tj);
       }
     })();
   </script>

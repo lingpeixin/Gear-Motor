@@ -283,7 +283,7 @@
         </div>
         <div class="panel__body">
           <p class="hint">
-            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可单独折叠。支路数量与顶部选择保持一致。
+            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可填写空载转速/电流、堵转扭矩/电流、最高效率点效率等，并可单独折叠。支路数量与顶部选择保持一致。
           </p>
           <div id="motorBranches"></div>
         </div>
@@ -452,10 +452,20 @@
 
             var body = document.createElement('div');
             body.className = 'sub-block__body';
-            var ph = document.createElement('div');
-            ph.className = 'placeholder-dashed';
-            ph.textContent = '支路 ' + (i + 1) + '：电机型号、额定参数、接线等（表单占位）';
-            body.appendChild(ph);
+            var bid = 'motor-branch-' + i;
+            body.innerHTML =
+              '<div class="row-2">' +
+              '<div class="field"><label for="' + bid + '-n0-speed">空载转速</label>' +
+              '<input type="number" id="' + bid + '-n0-speed" step="any" min="0" placeholder="r/min" title="单位：r/min"></div>' +
+              '<div class="field"><label for="' + bid + '-n0-current">空载电流</label>' +
+              '<input type="number" id="' + bid + '-n0-current" step="any" min="0" placeholder="A" title="单位：A"></div></div>' +
+              '<div class="row-2" style="margin-top:12px">' +
+              '<div class="field"><label for="' + bid + '-stall-torque">堵转扭矩</label>' +
+              '<input type="number" id="' + bid + '-stall-torque" step="any" min="0" placeholder="N·m" title="单位：N·m"></div>' +
+              '<div class="field"><label for="' + bid + '-stall-current">堵转电流</label>' +
+              '<input type="number" id="' + bid + '-stall-current" step="any" min="0" placeholder="A" title="单位：A"></div></div>' +
+              '<div class="field" style="margin-top:12px"><label for="' + bid + '-eta-max">最高效率点效率</label>' +
+              '<input type="number" id="' + bid + '-eta-max" step="0.01" min="0" max="100" placeholder="%" title="0～100，单位：%"></div>';
             wrap.appendChild(head);
             wrap.appendChild(body);
             motorBranchesEl.appendChild(wrap);

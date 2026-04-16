@@ -33,16 +33,72 @@
 
     /* --- layout --- */
     .dashboard {
-      display: grid;
-      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-      gap: 20px;
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 0;
       max-width: 1600px;
       margin: 0 auto;
-      align-items: start;
+      --split-input-pct: 60%;
+    }
+
+    .col--input {
+      flex: 0 0 var(--split-input-pct);
+      min-width: 240px;
+      max-width: 82%;
+      min-height: 0;
+    }
+
+    .col--output {
+      flex: 1 1 0;
+      min-width: 200px;
+      min-height: 0;
+    }
+
+    .dashboard-resizer {
+      flex: 0 0 12px;
+      width: 12px;
+      margin: 0 10px;
+      cursor: col-resize;
+      align-self: stretch;
+      border-radius: 4px;
+      background: linear-gradient(
+        to right,
+        transparent,
+        var(--border) 42%,
+        var(--border) 58%,
+        transparent
+      );
+      touch-action: none;
+    }
+
+    .dashboard-resizer:hover,
+    .dashboard-resizer.is-dragging {
+      background: linear-gradient(
+        to right,
+        transparent,
+        rgba(25, 118, 210, 0.35) 38%,
+        rgba(25, 118, 210, 0.35) 62%,
+        transparent
+      );
     }
 
     @media (max-width: 960px) {
-      .dashboard { grid-template-columns: 1fr; }
+      .dashboard {
+        flex-direction: column;
+        --split-input-pct: 100% !important;
+      }
+
+      .dashboard-resizer {
+        display: none;
+      }
+
+      .col--input,
+      .col--output {
+        flex: 1 1 auto !important;
+        max-width: none !important;
+        width: 100%;
+      }
     }
 
     .col-title {
@@ -284,9 +340,9 @@
 </head>
 <body>
   <!-- === page: dashboard === -->
-  <div class="dashboard">
+  <div class="dashboard" id="dashboard">
     <!-- === col: input === -->
-    <div class="col col--input">
+    <div class="col col--input" id="colInput">
       <h1 class="col-title">输入模块</h1>
 
       <!-- === block: branch-config === -->
@@ -312,7 +368,7 @@
         </div>
         <div class="panel__body">
           <p class="hint">
-            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可填写空载转速/电流、供电电压、堵转扭矩（N·m / g·cm / mN·m，三栏联动换算）与堵转电流、最高效率点转速/扭矩/电流/效率等，并可单独折叠。支路数量与顶部选择保持一致。点击「保存电机输入参数」可将当前填写内容写入浏览器本地存储，刷新页面后自动恢复。
+            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可填写空载转速/电流、供电电压、堵转扭矩（N·m / g·cm / mN·m，三栏联动换算）与堵转电流、最高效率点转速、最高效率点扭矩（N·m / g·cm / mN·m，三栏联动换算）、最高效率点电流与效率等，并可单独折叠。已填写供电电压与最高效率点效率时，最高效率点转速、扭矩（以 N·m 为推算基准）、电流三者只需再填任意两项，第三项将按 η=P机/(V·I)、P机=τ·ω（ω 由 r/min 换算）自动推算。支路数量与顶部选择保持一致。点击「保存电机输入参数」可将当前填写内容写入浏览器本地存储，刷新页面后自动恢复。
           </p>
           <div class="motor-toolbar">
             <button type="button" class="btn-add" id="saveMotorParams">保存电机输入参数</button>
@@ -366,8 +422,16 @@
       </div>
     </div>
 
+    <div
+      class="dashboard-resizer"
+      id="dashboardResizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="拖动调节输入模块与输出模块宽度占比"
+    ></div>
+
     <!-- === col: output === -->
-    <div class="col col--output">
+    <div class="col col--output" id="colOutput">
       <h1 class="col-title">输出模块</h1>
 
       <section class="out-card" id="out-performance">
@@ -405,6 +469,68 @@
 
   <script>
     (function () {
+      var SPLIT_KEY = 'gearMotor_dashboardSplitPct';
+      var dash = document.getElementById('dashboard');
+      var colInput = document.getElementById('colInput');
+      var resizer = document.getElementById('dashboardResizer');
+      if (dash && colInput && resizer) {
+        try {
+          var sp = parseFloat(localStorage.getItem(SPLIT_KEY), 10);
+          if (!isNaN(sp) && sp >= 22 && sp <= 78) {
+            dash.style.setProperty('--split-input-pct', sp + '%');
+          }
+        } catch (e) { /* ignore */ }
+
+        var dragging = false;
+        var startX = 0;
+        var startPct = 0;
+
+        function clampPct(n) {
+          return Math.max(22, Math.min(78, n));
+        }
+
+        function applyPct(p) {
+          p = clampPct(p);
+          dash.style.setProperty('--split-input-pct', p + '%');
+          try {
+            localStorage.setItem(SPLIT_KEY, String(Math.round(p * 10) / 10));
+          } catch (e) { /* ignore */ }
+        }
+
+        resizer.addEventListener('mousedown', function (e) {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          dragging = true;
+          resizer.classList.add('is-dragging');
+          document.body.style.cursor = 'col-resize';
+          document.body.style.userSelect = 'none';
+          startX = e.clientX;
+          var dRect = dash.getBoundingClientRect();
+          var iRect = colInput.getBoundingClientRect();
+          startPct = dRect.width > 0 ? (iRect.width / dRect.width) * 100 : 60;
+        });
+
+        document.addEventListener('mousemove', function (e) {
+          if (!dragging) return;
+          var dRect = dash.getBoundingClientRect();
+          if (dRect.width <= 0) return;
+          var dx = e.clientX - startX;
+          applyPct(startPct + (dx / dRect.width) * 100);
+        });
+
+        document.addEventListener('mouseup', function () {
+          if (!dragging) return;
+          dragging = false;
+          resizer.classList.remove('is-dragging');
+          document.body.style.cursor = '';
+          document.body.style.userSelect = '';
+        });
+      }
+    })();
+  </script>
+
+  <script>
+    (function () {
       var MOTOR_STORAGE_KEY = 'gearMotor_motorInput_v1';
       var MOTOR_SNAP_VERSION = 1;
       /* 堵转扭矩换算：1 g·cm = 9.80665e-5 N·m；1000 mN·m = 1 N·m */
@@ -412,6 +538,8 @@
       var STALL_NM_TO_GCM = 1 / STALL_GCM_TO_NM;
       var STALL_MNM_TO_NM = 0.001;
       var STALL_NM_TO_MNM = 1000;
+      /* P_mech = τ·ω = τ·n·(2π/60) = τ·n·(π/30)，η = P_mech/(V·I) */
+      var ETA_POINT_RPM_FACTOR = Math.PI / 30;
 
       /* --- config: options --- */
       var BRANCH_OPTIONS = [
@@ -473,6 +601,8 @@
           'stall-current',
           'eta-speed',
           'eta-torque',
+          'eta-torque-gcm',
+          'eta-torque-mnm',
           'eta-current',
           'eta-max'
         ];
@@ -596,6 +726,173 @@
         for (var si = 0; si < n; si++) wireStallTorqueInputs(si);
       }
 
+      function etaTorqueIds(i) {
+        var p = 'motor-branch-' + i;
+        return { nm: p + '-eta-torque', gcm: p + '-eta-torque-gcm', mnm: p + '-eta-torque-mnm' };
+      }
+
+      var etaTorqueSyncDepth = 0;
+
+      function syncEtaTorqueFromSource(i, source) {
+        var ids = etaTorqueIds(i);
+        var elNm = document.getElementById(ids.nm);
+        var elGcm = document.getElementById(ids.gcm);
+        var elMnm = document.getElementById(ids.mnm);
+        if (!elNm || !elGcm || !elMnm) return;
+
+        etaTorqueSyncDepth++;
+        try {
+          if (source === 'nm') {
+            var nm = parseMotorFloat(elNm);
+            if (nm === null) {
+              elGcm.value = '';
+              elMnm.value = '';
+              return;
+            }
+            elGcm.value = stallTorqueFmt(nm * STALL_NM_TO_GCM, 4);
+            elMnm.value = stallTorqueFmt(nm * STALL_NM_TO_MNM, 4);
+            return;
+          }
+          if (source === 'gcm') {
+            var gcm = parseMotorFloat(elGcm);
+            if (gcm === null) {
+              elNm.value = '';
+              elMnm.value = '';
+              return;
+            }
+            var nmG = gcm * STALL_GCM_TO_NM;
+            elNm.value = stallTorqueFmt(nmG, 8);
+            elMnm.value = stallTorqueFmt(nmG * STALL_NM_TO_MNM, 4);
+            return;
+          }
+          if (source === 'mnm') {
+            var mnm = parseMotorFloat(elMnm);
+            if (mnm === null) {
+              elNm.value = '';
+              elGcm.value = '';
+              return;
+            }
+            var nmM = mnm * STALL_MNM_TO_NM;
+            elNm.value = stallTorqueFmt(nmM, 8);
+            elGcm.value = stallTorqueFmt(nmM * STALL_NM_TO_GCM, 4);
+          }
+        } finally {
+          etaTorqueSyncDepth--;
+        }
+        syncEtaOperatingPoint(i);
+      }
+
+      function normalizeEtaTorqueRow(i) {
+        var ids = etaTorqueIds(i);
+        var elNm = document.getElementById(ids.nm);
+        var elGcm = document.getElementById(ids.gcm);
+        var elMnm = document.getElementById(ids.mnm);
+        if (!elNm || !elGcm || !elMnm) return;
+        var nm = parseMotorFloat(elNm);
+        var gcm = parseMotorFloat(elGcm);
+        var mnm = parseMotorFloat(elMnm);
+        if (nm !== null) syncEtaTorqueFromSource(i, 'nm');
+        else if (gcm !== null) syncEtaTorqueFromSource(i, 'gcm');
+        else if (mnm !== null) syncEtaTorqueFromSource(i, 'mnm');
+      }
+
+      function wireEtaTorqueInputs(i) {
+        var ids = etaTorqueIds(i);
+        var elNm = document.getElementById(ids.nm);
+        var elGcm = document.getElementById(ids.gcm);
+        var elMnm = document.getElementById(ids.mnm);
+        if (!elNm || !elGcm || !elMnm) return;
+        elNm.addEventListener('input', function () {
+          if (etaTorqueSyncDepth) return;
+          syncEtaTorqueFromSource(i, 'nm');
+        });
+        elGcm.addEventListener('input', function () {
+          if (etaTorqueSyncDepth) return;
+          syncEtaTorqueFromSource(i, 'gcm');
+        });
+        elMnm.addEventListener('input', function () {
+          if (etaTorqueSyncDepth) return;
+          syncEtaTorqueFromSource(i, 'mnm');
+        });
+      }
+
+      function wireAllEtaTorqueInputs() {
+        var n = getN();
+        for (var qi = 0; qi < n; qi++) wireEtaTorqueInputs(qi);
+      }
+
+      function etaPointIds(i) {
+        var p = 'motor-branch-' + i;
+        return {
+          voltage: p + '-voltage',
+          etaMax: p + '-eta-max',
+          speed: p + '-eta-speed',
+          torque: p + '-eta-torque',
+          current: p + '-eta-current'
+        };
+      }
+
+      function syncEtaOperatingPoint(i) {
+        var ids = etaPointIds(i);
+        var elV = document.getElementById(ids.voltage);
+        var elEta = document.getElementById(ids.etaMax);
+        var elN = document.getElementById(ids.speed);
+        var elTau = document.getElementById(ids.torque);
+        var elI = document.getElementById(ids.current);
+        if (!elV || !elEta || !elN || !elTau || !elI) return;
+
+        var V = parseMotorFloat(elV);
+        var etaPct = parseMotorFloat(elEta);
+        var n = parseMotorFloat(elN);
+        var tau = parseMotorFloat(elTau);
+        var I = parseMotorFloat(elI);
+
+        if (V === null || V <= 0 || etaPct === null || etaPct <= 0 || etaPct > 100) return;
+
+        var etaDec = etaPct / 100;
+        var hasN = n !== null && n > 0;
+        var hasTau = tau !== null && tau > 0;
+        var hasI = I !== null && I > 0;
+        var cnt = (hasN ? 1 : 0) + (hasTau ? 1 : 0) + (hasI ? 1 : 0);
+        if (cnt !== 2) return;
+
+        var K = ETA_POINT_RPM_FACTOR;
+
+        if (!hasI) {
+          var Icalc = (tau * n * K) / (etaDec * V);
+          elI.value = !isFinite(Icalc) || Icalc <= 0 ? '' : stallTorqueFmt(Icalc, 6);
+        } else if (!hasTau) {
+          var tauCalc = (etaDec * V * I) / (n * K);
+          elTau.value = !isFinite(tauCalc) || tauCalc <= 0 ? '' : stallTorqueFmt(tauCalc, 8);
+          syncEtaTorqueFromSource(i, 'nm');
+        } else {
+          var nCalc = (etaDec * V * I) / (tau * K);
+          elN.value = !isFinite(nCalc) || nCalc <= 0 ? '' : stallTorqueFmt(nCalc, 4);
+        }
+      }
+
+      function wireEtaOperatingPointInputs(i) {
+        var ids = etaPointIds(i);
+        var els = [
+          document.getElementById(ids.voltage),
+          document.getElementById(ids.etaMax),
+          document.getElementById(ids.speed),
+          document.getElementById(ids.torque),
+          document.getElementById(ids.current)
+        ];
+        var run = function () {
+          syncEtaOperatingPoint(i);
+        };
+        for (var ei = 0; ei < els.length; ei++) {
+          if (els[ei]) els[ei].addEventListener('input', run);
+        }
+      }
+
+      function wireAllEtaOperatingPointInputs() {
+        var n = getN();
+        for (var ei = 0; ei < n; ei++) wireEtaOperatingPointInputs(ei);
+      }
+
       function collectMotorSnapshot() {
         var n = getN();
         var branches = [];
@@ -707,7 +1004,7 @@
               '<div class="field"><label for="' + bid + '-n0-current">空载电流（A）</label>' +
               '<input type="number" id="' + bid + '-n0-current" step="any" min="0" placeholder="A" title="单位：A"></div>' +
               '<div class="field"><label for="' + bid + '-voltage">供电电压（V）</label>' +
-              '<input type="number" id="' + bid + '-voltage" step="any" min="0" placeholder="V" title="单位：V"></div>' +
+              '<input type="number" id="' + bid + '-voltage" step="any" min="0" placeholder="V" title="单位：V。与最高效率点效率一起，用于由转速/扭矩/电流三选二推算第三项"></div>' +
               '<div class="field"><label for="' + bid + '-stall-torque">堵转扭矩（N·m）</label>' +
               '<input type="number" id="' + bid + '-stall-torque" step="any" min="0" placeholder="N·m" title="单位：N·m；与 g·cm、mN·m 自动换算"></div>' +
               '<div class="field"><label for="' + bid + '-stall-gcm">堵转扭矩（g·cm）</label>' +
@@ -717,13 +1014,17 @@
               '<div class="field"><label for="' + bid + '-stall-current">堵转电流（A）</label>' +
               '<input type="number" id="' + bid + '-stall-current" step="any" min="0" placeholder="A" title="单位：A"></div>' +
               '<div class="field"><label for="' + bid + '-eta-speed">最高效率点转速（r/min）</label>' +
-              '<input type="number" id="' + bid + '-eta-speed" step="any" min="0" placeholder="r/min" title="单位：r/min"></div>' +
+              '<input type="number" id="' + bid + '-eta-speed" step="any" min="0" placeholder="r/min" title="单位：r/min。已填供电电压与最高效率点效率时，与扭矩、电流三选二可自动推算第三项（η=P机/(V·I)，P机=τ·ω）"></div>' +
               '<div class="field"><label for="' + bid + '-eta-torque">最高效率点扭矩（N·m）</label>' +
-              '<input type="number" id="' + bid + '-eta-torque" step="any" min="0" placeholder="N·m" title="单位：N·m"></div>' +
+              '<input type="number" id="' + bid + '-eta-torque" step="any" min="0" placeholder="N·m" title="单位：N·m；与 g·cm、mN·m 自动换算。已填供电电压与效率时，可与转速、电流三选二推算第三项"></div>' +
+              '<div class="field"><label for="' + bid + '-eta-torque-gcm">最高效率点扭矩（g·cm）</label>' +
+              '<input type="number" id="' + bid + '-eta-torque-gcm" step="any" min="0" placeholder="g·cm" title="单位：g·cm；1 g·cm = 9.80665e-5 N·m"></div>' +
+              '<div class="field"><label for="' + bid + '-eta-torque-mnm">最高效率点扭矩（mN·m）</label>' +
+              '<input type="number" id="' + bid + '-eta-torque-mnm" step="any" min="0" placeholder="mN·m" title="单位：mN·m；1000 mN·m = 1 N·m"></div>' +
               '<div class="field"><label for="' + bid + '-eta-current">最高效率点电流（A）</label>' +
-              '<input type="number" id="' + bid + '-eta-current" step="any" min="0" placeholder="A" title="单位：A"></div>' +
+              '<input type="number" id="' + bid + '-eta-current" step="any" min="0" placeholder="A" title="单位：A。已填供电电压与最高效率点效率时，与转速、扭矩三选二可自动推算第三项"></div>' +
               '<div class="field"><label for="' + bid + '-eta-max">最高效率点效率（%）</label>' +
-              '<input type="number" id="' + bid + '-eta-max" step="0.01" min="0" max="100" placeholder="%" title="0～100，单位：%"></div>' +
+              '<input type="number" id="' + bid + '-eta-max" step="0.01" min="0" max="100" placeholder="%" title="0～100，单位：%。与供电电压一并作为推算转速/扭矩/电流的前提"></div>' +
               '</div>';
             wrap.appendChild(head);
             wrap.appendChild(body);
@@ -731,6 +1032,8 @@
           })(j);
         }
         wireAllStallTorqueInputs();
+        wireAllEtaTorqueInputs();
+        wireAllEtaOperatingPointInputs();
       }
 
       /* --- render: gear branches --- */
@@ -872,6 +1175,8 @@
       if (loadedMotor) {
         applyMotorBranchFields(loadedMotor.branches);
         for (var tj = 0; tj < getN(); tj++) normalizeStallTorqueRow(tj);
+        for (var qj = 0; qj < getN(); qj++) normalizeEtaTorqueRow(qj);
+        for (var ej = 0; ej < getN(); ej++) syncEtaOperatingPoint(ej);
       }
     })();
   </script>

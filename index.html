@@ -336,7 +336,34 @@
       text-align: center;
       background: #fff;
     }
+
+    .motor-curve-wrap {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .motor-curve-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--blue);
+      margin-bottom: 8px;
+    }
+
+    .motor-curve-chart {
+      width: 100%;
+      height: 300px;
+      min-height: 240px;
+    }
+
+    .motor-curve-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.45;
+    }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
 </head>
 <body>
   <!-- === page: dashboard === -->
@@ -584,6 +611,8 @@
 
       var motorFold = [];
       var housingIndex = 0;
+      var motorCurveChartInstances = [];
+      var motorCurveResizeTimer = null;
 
       /* --- helpers --- */
       function getN() {
@@ -630,6 +659,262 @@
         if (!el || el.value === '' || el.value === null) return null;
         var v = parseFloat(el.value);
         return isNaN(v) ? null : v;
+      }
+
+      function readStallTorqueGcmAtIndex(i) {
+        var bid = 'motor-branch-' + i;
+        var elG = document.getElementById(bid + '-stall-gcm');
+        var elNm = document.getElementById(bid + '-stall-torque');
+        if (elG) {
+          var g = parseFloat(elG.value);
+          if (isFinite(g) && g > 0) return g;
+        }
+        if (elNm) {
+          var nm = parseFloat(elNm.value);
+          if (isFinite(nm) && nm > 0) return nm * STALL_NM_TO_GCM;
+        }
+        return null;
+      }
+
+      function disposeAllMotorCurveCharts() {
+        motorCurveChartInstances.forEach(function (ch) {
+          if (ch && typeof ch.dispose === 'function') ch.dispose();
+        });
+        motorCurveChartInstances = [];
+      }
+
+      function computeMotorCurveData(i) {
+        var bid = 'motor-branch-' + i;
+        var n0 = parseFloat(document.getElementById(bid + '-n0-speed').value);
+        var i0 = parseFloat(document.getElementById(bid + '-n0-current').value);
+        var v = parseFloat(document.getElementById(bid + '-voltage').value);
+        var is = parseFloat(document.getElementById(bid + '-stall-current').value);
+        var tsG = readStallTorqueGcmAtIndex(i);
+        if (
+          !isFinite(n0) ||
+          n0 <= 0 ||
+          !isFinite(tsG) ||
+          tsG <= 0 ||
+          !isFinite(v) ||
+          v <= 0 ||
+          !isFinite(i0) ||
+          i0 < 0 ||
+          !isFinite(is) ||
+          is <= 0
+        ) {
+          return null;
+        }
+        var pts = 101;
+        var seriesN = [];
+        var seriesEta = [];
+        var seriesI = [];
+        var seriesP = [];
+        var pMax = 0;
+        var etaMax = 0;
+        var k;
+        for (k = 0; k < pts; k++) {
+          var t = (tsG * k) / (pts - 1);
+          var r = tsG > 0 ? t / tsG : 0;
+          var N = n0 * (1 - r);
+          var curA = i0 + (is - i0) * r;
+          var tauNm = t * STALL_GCM_TO_NM;
+          var pOut = tauNm * N * Math.PI / 30;
+          var pIn = v * curA;
+          var eta = pIn > 1e-12 ? Math.min(100, Math.max(0, (pOut / pIn) * 100)) : 0;
+          if (pOut > pMax) pMax = pOut;
+          if (eta > etaMax) etaMax = eta;
+          seriesN.push([t, N]);
+          seriesEta.push([t, eta]);
+          seriesI.push([t, curA * 1000]);
+          seriesP.push([t, pOut]);
+        }
+        return {
+          tauMax: tsG,
+          nMax: n0,
+          iMaxMa: is * 1000,
+          pMax: pMax,
+          etaMax: etaMax,
+          seriesN: seriesN,
+          seriesEta: seriesEta,
+          seriesI: seriesI,
+          seriesP: seriesP
+        };
+      }
+
+      function buildMotorCurveOption(d) {
+        var pTop = Math.max(1, d.pMax * 1.12);
+        var iTop = Math.max(1, d.iMaxMa * 1.08);
+        var etaTop = Math.min(100, Math.max(10, d.etaMax * 1.15));
+        return {
+          color: ['#1565c0', '#2e7d32', '#ef6c00', '#c62828'],
+          legend: {
+            data: ['N 转速', 'η 效率', 'I 电流', 'P 功率'],
+            top: 4,
+            textStyle: { fontSize: 11 }
+          },
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'cross' }
+          },
+          grid: { left: 56, right: 72, top: 36, bottom: 48 },
+          xAxis: {
+            type: 'value',
+            name: '扭矩 (g·cm)',
+            nameLocation: 'middle',
+            nameGap: 28,
+            min: 0,
+            max: d.tauMax * 1.02,
+            axisLine: { lineStyle: { color: '#78909c' } },
+            splitLine: {
+              show: true,
+              lineStyle: { color: 'rgba(156, 39, 176, 0.35)', type: 'dashed' }
+            }
+          },
+          yAxis: [
+            {
+              type: 'value',
+              name: '转速 (r/min)',
+              position: 'left',
+              min: 0,
+              max: d.nMax * 1.05,
+              axisLine: { show: true, lineStyle: { color: '#1565c0' } },
+              splitLine: {
+                show: true,
+                lineStyle: { color: 'rgba(21, 101, 192, 0.25)', type: 'solid' }
+              }
+            },
+            {
+              type: 'value',
+              name: '效率 η (%)',
+              position: 'right',
+              offset: 0,
+              min: 0,
+              max: etaTop,
+              axisLine: { show: true, lineStyle: { color: '#2e7d32' } },
+              splitLine: { show: false }
+            },
+            {
+              type: 'value',
+              name: '电流 (mA)',
+              position: 'right',
+              offset: 52,
+              min: 0,
+              max: iTop,
+              axisLine: { show: true, lineStyle: { color: '#ef6c00' } },
+              splitLine: { show: false }
+            },
+            {
+              type: 'value',
+              name: '功率 (W)',
+              position: 'right',
+              offset: 104,
+              min: 0,
+              max: pTop,
+              axisLine: { show: true, lineStyle: { color: '#c62828' } },
+              splitLine: { show: false }
+            }
+          ],
+          series: [
+            {
+              name: 'N 转速',
+              type: 'line',
+              showSymbol: false,
+              yAxisIndex: 0,
+              lineStyle: { width: 2 },
+              data: d.seriesN
+            },
+            {
+              name: 'η 效率',
+              type: 'line',
+              showSymbol: false,
+              yAxisIndex: 1,
+              lineStyle: { width: 2 },
+              data: d.seriesEta
+            },
+            {
+              name: 'I 电流',
+              type: 'line',
+              showSymbol: false,
+              yAxisIndex: 2,
+              lineStyle: { width: 2 },
+              data: d.seriesI
+            },
+            {
+              name: 'P 功率',
+              type: 'line',
+              showSymbol: false,
+              yAxisIndex: 3,
+              lineStyle: { width: 2 },
+              data: d.seriesP
+            }
+          ]
+        };
+      }
+
+      function updateMotorCurveChart(i) {
+        var ch = motorCurveChartInstances[i];
+        if (!ch) return;
+        var d = computeMotorCurveData(i);
+        if (!d) {
+          ch.setOption(
+            {
+              title: {
+                text: '请填写：空载转速、堵转扭矩（或 g·cm）、供电电压、空载/堵转电流',
+                left: 'center',
+                top: 'middle',
+                textStyle: { color: '#90a4ae', fontSize: 13, fontWeight: 'normal' }
+              },
+              xAxis: [{ show: false }],
+              yAxis: [{ show: false }],
+              series: [],
+              legend: { show: false },
+              tooltip: { show: false }
+            },
+            true
+          );
+          return;
+        }
+        var opt = buildMotorCurveOption(d);
+        opt.title = { show: false };
+        opt.legend.show = true;
+        opt.tooltip.show = true;
+        ch.setOption(opt, true);
+      }
+
+      function refreshAllMotorCurveCharts() {
+        var n = getN();
+        for (var ci = 0; ci < n; ci++) updateMotorCurveChart(ci);
+      }
+
+      function wireMotorCurveRefresh(i) {
+        var bid = 'motor-branch-' + i;
+        var suf = motorFieldSuffixes();
+        var run = function () {
+          updateMotorCurveChart(i);
+        };
+        suf.forEach(function (s) {
+          var el = document.getElementById(bid + '-' + s);
+          if (el) {
+            el.addEventListener('input', run);
+            el.addEventListener('change', run);
+          }
+        });
+      }
+
+      function initMotorCurveCharts(n) {
+        motorCurveChartInstances = [];
+        if (typeof echarts === 'undefined') return;
+        for (var ci = 0; ci < n; ci++) {
+          var el = document.getElementById('motor-branch-' + ci + '-curve');
+          if (!el) {
+            motorCurveChartInstances.push(null);
+            continue;
+          }
+          var ch = echarts.init(el);
+          motorCurveChartInstances.push(ch);
+          wireMotorCurveRefresh(ci);
+          updateMotorCurveChart(ci);
+        }
       }
 
       function stallTorqueIds(i) {
@@ -833,41 +1118,45 @@
       }
 
       function syncEtaOperatingPoint(i) {
-        var ids = etaPointIds(i);
-        var elV = document.getElementById(ids.voltage);
-        var elEta = document.getElementById(ids.etaMax);
-        var elN = document.getElementById(ids.speed);
-        var elTau = document.getElementById(ids.torque);
-        var elI = document.getElementById(ids.current);
-        if (!elV || !elEta || !elN || !elTau || !elI) return;
+        try {
+          var ids = etaPointIds(i);
+          var elV = document.getElementById(ids.voltage);
+          var elEta = document.getElementById(ids.etaMax);
+          var elN = document.getElementById(ids.speed);
+          var elTau = document.getElementById(ids.torque);
+          var elI = document.getElementById(ids.current);
+          if (!elV || !elEta || !elN || !elTau || !elI) return;
 
-        var V = parseMotorFloat(elV);
-        var etaPct = parseMotorFloat(elEta);
-        var n = parseMotorFloat(elN);
-        var tau = parseMotorFloat(elTau);
-        var I = parseMotorFloat(elI);
+          var V = parseMotorFloat(elV);
+          var etaPct = parseMotorFloat(elEta);
+          var n = parseMotorFloat(elN);
+          var tau = parseMotorFloat(elTau);
+          var I = parseMotorFloat(elI);
 
-        if (V === null || V <= 0 || etaPct === null || etaPct <= 0 || etaPct > 100) return;
+          if (V === null || V <= 0 || etaPct === null || etaPct <= 0 || etaPct > 100) return;
 
-        var etaDec = etaPct / 100;
-        var hasN = n !== null && n > 0;
-        var hasTau = tau !== null && tau > 0;
-        var hasI = I !== null && I > 0;
-        var cnt = (hasN ? 1 : 0) + (hasTau ? 1 : 0) + (hasI ? 1 : 0);
-        if (cnt !== 2) return;
+          var etaDec = etaPct / 100;
+          var hasN = n !== null && n > 0;
+          var hasTau = tau !== null && tau > 0;
+          var hasI = I !== null && I > 0;
+          var cnt = (hasN ? 1 : 0) + (hasTau ? 1 : 0) + (hasI ? 1 : 0);
+          if (cnt !== 2) return;
 
-        var K = ETA_POINT_RPM_FACTOR;
+          var K = ETA_POINT_RPM_FACTOR;
 
-        if (!hasI) {
-          var Icalc = (tau * n * K) / (etaDec * V);
-          elI.value = !isFinite(Icalc) || Icalc <= 0 ? '' : stallTorqueFmt(Icalc, 6);
-        } else if (!hasTau) {
-          var tauCalc = (etaDec * V * I) / (n * K);
-          elTau.value = !isFinite(tauCalc) || tauCalc <= 0 ? '' : stallTorqueFmt(tauCalc, 8);
-          syncEtaTorqueFromSource(i, 'nm');
-        } else {
-          var nCalc = (etaDec * V * I) / (tau * K);
-          elN.value = !isFinite(nCalc) || nCalc <= 0 ? '' : stallTorqueFmt(nCalc, 4);
+          if (!hasI) {
+            var Icalc = (tau * n * K) / (etaDec * V);
+            elI.value = !isFinite(Icalc) || Icalc <= 0 ? '' : stallTorqueFmt(Icalc, 6);
+          } else if (!hasTau) {
+            var tauCalc = (etaDec * V * I) / (n * K);
+            elTau.value = !isFinite(tauCalc) || tauCalc <= 0 ? '' : stallTorqueFmt(tauCalc, 8);
+            syncEtaTorqueFromSource(i, 'nm');
+          } else {
+            var nCalc = (etaDec * V * I) / (tau * K);
+            elN.value = !isFinite(nCalc) || nCalc <= 0 ? '' : stallTorqueFmt(nCalc, 4);
+          }
+        } finally {
+          updateMotorCurveChart(i);
         }
       }
 
@@ -971,6 +1260,7 @@
         motorFold = [];
         for (var i = 0; i < n; i++) motorFold[i] = prev[i] === true;
 
+        disposeAllMotorCurveCharts();
         motorBranchesEl.innerHTML = '';
         for (var j = 0; j < n; j++) {
           (function (idx) {
@@ -1025,6 +1315,11 @@
               '<input type="number" id="' + bid + '-eta-current" step="any" min="0" placeholder="A" title="单位：A。已填供电电压与最高效率点效率时，与转速、扭矩三选二可自动推算第三项"></div>' +
               '<div class="field"><label for="' + bid + '-eta-max">最高效率点效率（%）</label>' +
               '<input type="number" id="' + bid + '-eta-max" step="0.01" min="0" max="100" placeholder="%" title="0～100，单位：%。与供电电压一并作为推算转速/扭矩/电流的前提"></div>' +
+              '</div>' +
+              '<div class="motor-curve-wrap">' +
+              '<div class="motor-curve-title">电机性能曲线（N 转速、η 效率、P 输出功率、I 电流；横轴堵转扭矩 g·cm）</div>' +
+              '<div class="motor-curve-chart" id="' + bid + '-curve"></div>' +
+              '<p class="motor-curve-note">按直流电机常用线性模型推算：转速、电流随负载扭矩线性变化，功率 P=τ·ω，效率 η=P机/(V·I)。与铭牌曲线可能存在偏差。</p>' +
               '</div>';
             wrap.appendChild(head);
             wrap.appendChild(body);
@@ -1034,6 +1329,7 @@
         wireAllStallTorqueInputs();
         wireAllEtaTorqueInputs();
         wireAllEtaOperatingPointInputs();
+        initMotorCurveCharts(n);
       }
 
       /* --- render: gear branches --- */
@@ -1177,7 +1473,17 @@
         for (var tj = 0; tj < getN(); tj++) normalizeStallTorqueRow(tj);
         for (var qj = 0; qj < getN(); qj++) normalizeEtaTorqueRow(qj);
         for (var ej = 0; ej < getN(); ej++) syncEtaOperatingPoint(ej);
+        refreshAllMotorCurveCharts();
       }
+
+      window.addEventListener('resize', function () {
+        if (motorCurveResizeTimer) clearTimeout(motorCurveResizeTimer);
+        motorCurveResizeTimer = setTimeout(function () {
+          motorCurveChartInstances.forEach(function (ch) {
+            if (ch && typeof ch.resize === 'function') ch.resize();
+          });
+        }, 120);
+      });
     })();
   </script>
 </body>

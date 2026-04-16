@@ -237,10 +237,19 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       padding: 8px 12px;
       background: #eef4f9;
       font-size: 13px;
       font-weight: 500;
+    }
+
+    .sub-block__actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
     }
 
     .sub-block__body { padding: 12px; font-size: 13px; color: var(--muted); }
@@ -395,10 +404,12 @@
         </div>
         <div class="panel__body">
           <p class="hint">
-            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可填写空载转速/电流、供电电压、堵转扭矩（N·m / g·cm / mN·m，三栏联动换算）与堵转电流、最高效率点转速、最高效率点扭矩（N·m / g·cm / mN·m，三栏联动换算）、最高效率点电流与效率等，并可单独折叠。已填写供电电压与最高效率点效率时，最高效率点转速、扭矩（以 N·m 为推算基准）、电流三者只需再填任意两项，第三项将按 η=P机/(V·I)、P机=τ·ω（ω 由 r/min 换算）自动推算。支路数量与顶部选择保持一致。点击「保存电机输入参数」可将当前填写内容写入浏览器本地存储，刷新页面后自动恢复。
+            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可填写空载转速/电流、供电电压、堵转扭矩（N·m / g·cm / mN·m，三栏联动换算）与堵转电流、最高效率点转速、最高效率点扭矩（N·m / g·cm / mN·m，三栏联动换算）、最高效率点电流与效率等，并可单独折叠。每条支路标题栏提供「复制参数 / 粘贴」，可将一整条支路的输入复制到剪贴板，再粘贴到本支路或其它支路；下方按钮支持一次性粘贴到全部支路或仅粘贴到其它支路（不覆盖复制来源）。已填写供电电压与最高效率点效率时，最高效率点转速、扭矩（以 N·m 为推算基准）、电流三者只需再填任意两项，第三项将按 η=P机/(V·I)、P机=τ·ω（ω 由 r/min 换算）自动推算。支路数量与顶部选择保持一致。点击「保存电机输入参数」可将当前填写内容写入浏览器本地存储，刷新页面后自动恢复。
           </p>
           <div class="motor-toolbar">
             <button type="button" class="btn-add" id="saveMotorParams">保存电机输入参数</button>
+            <button type="button" class="btn-small" id="pasteMotorToOthers" title="将已复制的支路参数粘贴到除来源外的所有支路">粘贴到其它支路（不含来源）</button>
+            <button type="button" class="btn-small" id="pasteMotorToAll" title="将已复制的支路参数覆盖到每一条支路">粘贴到全部支路</button>
             <span class="motor-save-hint" id="motorSaveHint" aria-live="polite"></span>
           </div>
           <div id="motorBranches"></div>
@@ -613,6 +624,8 @@
       var housingIndex = 0;
       var motorCurveChartInstances = [];
       var motorCurveResizeTimer = null;
+      var motorBranchParamClipboard = null;
+      var motorBranchClipboardSourceIndex = null;
 
       /* --- helpers --- */
       function getN() {
@@ -741,6 +754,29 @@
         };
       }
 
+      function formatCurveCrossLabel(params) {
+        var v = Number(params && params.value);
+        if (!isFinite(v)) return '';
+        var dim = params.axisDimension;
+        var idx = params.axisIndex;
+        if (dim === 'x') {
+          if (v >= 100) return String(Math.round(v));
+          var sx = (Math.round(v * 10) / 10).toFixed(1);
+          return sx.replace(/\.0$/, '');
+        }
+        if (dim === 'y') {
+          if (idx === 0) return String(Math.round(v));
+          if (idx === 1) return (Math.round(v * 10) / 10).toFixed(1);
+          if (idx === 2) return String(Math.round(v));
+          if (idx === 3) {
+            if (v >= 100) return String(Math.round(v));
+            var sp = (Math.round(v * 100) / 100).toFixed(2);
+            return sp.replace(/\.?0+$/, '');
+          }
+        }
+        return String(Math.round(v * 1000) / 1000);
+      }
+
       function buildMotorCurveOption(d) {
         var pTop = Math.max(1, d.pMax * 1.12);
         var iTop = Math.max(1, d.iMaxMa * 1.08);
@@ -754,9 +790,22 @@
           },
           tooltip: {
             trigger: 'axis',
-            axisPointer: { type: 'cross' }
+            axisPointer: {
+              type: 'cross',
+              label: {
+                formatter: formatCurveCrossLabel
+              }
+            },
+            valueFormatter: function (val) {
+              var v = Number(val);
+              if (!isFinite(v)) return val;
+              if (Math.abs(v) >= 1000) return Math.round(v).toLocaleString('zh-CN');
+              if (Math.abs(v) >= 100) return String(Math.round(v));
+              if (Math.abs(v) >= 10) return (Math.round(v * 10) / 10).toFixed(1);
+              return (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
+            }
           },
-          grid: { left: 56, right: 72, top: 36, bottom: 48 },
+          grid: { left: 56, right: 212, top: 36, bottom: 48 },
           xAxis: {
             type: 'value',
             name: '扭矩 (g·cm)',
@@ -765,6 +814,14 @@
             min: 0,
             max: d.tauMax * 1.02,
             axisLine: { lineStyle: { color: '#78909c' } },
+            axisLabel: {
+              formatter: function (v) {
+                var n = Number(v);
+                if (!isFinite(n)) return '';
+                if (n >= 100) return String(Math.round(n));
+                return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
+              }
+            },
             splitLine: {
               show: true,
               lineStyle: { color: 'rgba(156, 39, 176, 0.35)', type: 'dashed' }
@@ -778,6 +835,11 @@
               min: 0,
               max: d.nMax * 1.05,
               axisLine: { show: true, lineStyle: { color: '#1565c0' } },
+              axisLabel: {
+                formatter: function (v) {
+                  return String(Math.round(Number(v)));
+                }
+              },
               splitLine: {
                 show: true,
                 lineStyle: { color: 'rgba(21, 101, 192, 0.25)', type: 'solid' }
@@ -786,31 +848,64 @@
             {
               type: 'value',
               name: '效率 η (%)',
+              nameLocation: 'end',
+              nameGap: 10,
               position: 'right',
               offset: 0,
               min: 0,
               max: etaTop,
               axisLine: { show: true, lineStyle: { color: '#2e7d32' } },
+              axisLabel: {
+                margin: 10,
+                fontSize: 10,
+                align: 'left',
+                formatter: function (v) {
+                  return (Math.round(Number(v) * 10) / 10).toFixed(1);
+                }
+              },
               splitLine: { show: false }
             },
             {
               type: 'value',
               name: '电流 (mA)',
+              nameLocation: 'end',
+              nameGap: 10,
               position: 'right',
-              offset: 52,
+              offset: 86,
               min: 0,
               max: iTop,
               axisLine: { show: true, lineStyle: { color: '#ef6c00' } },
+              axisLabel: {
+                margin: 10,
+                fontSize: 10,
+                align: 'left',
+                formatter: function (v) {
+                  return String(Math.round(Number(v)));
+                }
+              },
               splitLine: { show: false }
             },
             {
               type: 'value',
               name: '功率 (W)',
+              nameLocation: 'end',
+              nameGap: 10,
               position: 'right',
-              offset: 104,
+              offset: 172,
               min: 0,
               max: pTop,
               axisLine: { show: true, lineStyle: { color: '#c62828' } },
+              axisLabel: {
+                margin: 10,
+                fontSize: 10,
+                align: 'left',
+                formatter: function (v) {
+                  var n = Number(v);
+                  if (!isFinite(n)) return '';
+                  if (n >= 100) return String(Math.round(n));
+                  return (Math.round(n * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
+                }
+              },
               splitLine: { show: false }
             }
           ],
@@ -1238,6 +1333,88 @@
         }
       }
 
+      function collectSingleBranchRow(i) {
+        var bid = 'motor-branch-' + i;
+        var row = {};
+        motorFieldSuffixes().forEach(function (s) {
+          var key = s.replace(/-([a-z])/g, function (_, c) {
+            return c.toUpperCase();
+          });
+          row[key] = readMotorInput(bid + '-' + s);
+        });
+        return row;
+      }
+
+      function showMotorClipboardHint(text, isOk) {
+        if (!motorSaveHintEl) return;
+        motorSaveHintEl.textContent = text;
+        if (isOk) motorSaveHintEl.classList.add('is-ok');
+        else motorSaveHintEl.classList.remove('is-ok');
+      }
+
+      function applySingleBranchRow(i, row) {
+        if (!row) return;
+        var bid = 'motor-branch-' + i;
+        motorFieldSuffixes().forEach(function (s) {
+          var key = s.replace(/-([a-z])/g, function (_, c) {
+            return c.toUpperCase();
+          });
+          if (Object.prototype.hasOwnProperty.call(row, key)) {
+            writeMotorInput(bid + '-' + s, row[key]);
+          }
+        });
+        normalizeStallTorqueRow(i);
+        normalizeEtaTorqueRow(i);
+        syncEtaOperatingPoint(i);
+        updateMotorCurveChart(i);
+      }
+
+      function copyMotorBranchParams(i) {
+        motorBranchParamClipboard = collectSingleBranchRow(i);
+        motorBranchClipboardSourceIndex = i;
+        showMotorClipboardHint(
+          '已复制支路 ' + (i + 1) + ' 的全部输入参数，可在其它支路点击「粘贴」，或使用下方批量粘贴。',
+          true
+        );
+      }
+
+      function pasteMotorBranchParams(i) {
+        if (!motorBranchParamClipboard) {
+          showMotorClipboardHint('请先在某一电机支路标题栏点击「复制参数」。', false);
+          return;
+        }
+        applySingleBranchRow(i, motorBranchParamClipboard);
+        showMotorClipboardHint('已将参数粘贴到支路 ' + (i + 1) + '。', true);
+      }
+
+      function pasteMotorBranchParamsToOthers() {
+        if (!motorBranchParamClipboard) {
+          showMotorClipboardHint('请先在某一电机支路标题栏点击「复制参数」。', false);
+          return;
+        }
+        var n = getN();
+        var src = motorBranchClipboardSourceIndex;
+        var cnt = 0;
+        for (var p = 0; p < n; p++) {
+          if (src !== null && src !== undefined && p === src && src < n) continue;
+          applySingleBranchRow(p, motorBranchParamClipboard);
+          cnt++;
+        }
+        showMotorClipboardHint('已粘贴到 ' + cnt + ' 条支路（已跳过复制来源支路）。', true);
+      }
+
+      function pasteMotorBranchParamsToAll() {
+        if (!motorBranchParamClipboard) {
+          showMotorClipboardHint('请先在某一电机支路标题栏点击「复制参数」。', false);
+          return;
+        }
+        var n = getN();
+        for (var p = 0; p < n; p++) {
+          applySingleBranchRow(p, motorBranchParamClipboard);
+        }
+        showMotorClipboardHint('已粘贴到全部 ' + n + ' 条支路。', true);
+      }
+
       function saveMotorParams() {
         try {
           localStorage.setItem(MOTOR_STORAGE_KEY, JSON.stringify(collectMotorSnapshot()));
@@ -1272,6 +1449,24 @@
             head.className = 'sub-block__head';
             var span = document.createElement('span');
             span.textContent = '电机支路 · ' + (i + 1);
+            var headActions = document.createElement('div');
+            headActions.className = 'sub-block__actions';
+            var btnCopy = document.createElement('button');
+            btnCopy.type = 'button';
+            btnCopy.className = 'btn-small';
+            btnCopy.textContent = '复制参数';
+            btnCopy.title = '复制本支路全部输入框内容到剪贴板';
+            btnCopy.addEventListener('click', function () {
+              copyMotorBranchParams(i);
+            });
+            var btnPaste = document.createElement('button');
+            btnPaste.type = 'button';
+            btnPaste.className = 'btn-small';
+            btnPaste.textContent = '粘贴';
+            btnPaste.title = '将已复制支路的参数覆盖到本支路';
+            btnPaste.addEventListener('click', function () {
+              pasteMotorBranchParams(i);
+            });
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'btn-small';
@@ -1281,8 +1476,11 @@
               wrap.classList.toggle('is-collapsed', motorFold[i]);
               btn.textContent = motorFold[i] ? '展开' : '折叠';
             });
+            headActions.appendChild(btnCopy);
+            headActions.appendChild(btnPaste);
+            headActions.appendChild(btn);
             head.appendChild(span);
-            head.appendChild(btn);
+            head.appendChild(headActions);
 
             var body = document.createElement('div');
             body.className = 'sub-block__body';
@@ -1426,8 +1624,36 @@
         renderShaftBranches();
       }
 
+      function commitBranchCountDataset() {
+        branchCountEl.setAttribute('data-prev-branch-count', String(parseInt(branchCountEl.value, 10) || 1));
+      }
+
+      function onBranchCountChange() {
+        var newN = parseInt(branchCountEl.value, 10) || 1;
+        var prevStored = branchCountEl.getAttribute('data-prev-branch-count');
+        var oldN = parseInt(prevStored, 10);
+        if (!isFinite(oldN) || oldN < 1) {
+          oldN = motorBranchesEl.querySelectorAll('.sub-block').length;
+        }
+        if (!isFinite(oldN) || oldN < 1) oldN = newN;
+
+        var cache = [];
+        for (var si = 0; si < oldN; si++) {
+          cache.push(collectSingleBranchRow(si));
+        }
+
+        syncDynamic();
+
+        var keep = Math.min(oldN, newN);
+        for (var rj = 0; rj < keep; rj++) {
+          applySingleBranchRow(rj, cache[rj]);
+        }
+
+        commitBranchCountDataset();
+      }
+
       /* --- events --- */
-      branchCountEl.addEventListener('change', syncDynamic);
+      branchCountEl.addEventListener('change', onBranchCountChange);
       layoutModeEl.addEventListener('change', function () { /* 布局仅展示，可扩展 */ });
 
       document.querySelectorAll('[data-toggle-panel]').forEach(function (btn) {
@@ -1450,6 +1676,8 @@
       });
 
       document.getElementById('saveMotorParams').addEventListener('click', saveMotorParams);
+      document.getElementById('pasteMotorToOthers').addEventListener('click', pasteMotorBranchParamsToOthers);
+      document.getElementById('pasteMotorToAll').addEventListener('click', pasteMotorBranchParamsToAll);
 
       var loadedMotor = loadMotorSnapshot();
       if (loadedMotor) {
@@ -1475,6 +1703,8 @@
         for (var ej = 0; ej < getN(); ej++) syncEtaOperatingPoint(ej);
         refreshAllMotorCurveCharts();
       }
+
+      commitBranchCountDataset();
 
       window.addEventListener('resize', function () {
         if (motorCurveResizeTimer) clearTimeout(motorCurveResizeTimer);

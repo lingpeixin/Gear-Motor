@@ -207,6 +207,21 @@
 
     .btn-add:hover { background: #e8f0fe; }
 
+    .motor-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .motor-save-hint {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .motor-save-hint.is-ok { color: #2e7d32; }
+
     .housing-list { list-style: none; }
     .housing-list li {
       padding: 10px 12px;
@@ -283,8 +298,12 @@
         </div>
         <div class="panel__body">
           <p class="hint">
-            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可填写空载转速/电流、堵转扭矩/电流、最高效率点效率等，并可单独折叠。支路数量与顶部选择保持一致。
+            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可填写空载转速/电流、堵转扭矩/电流、最高效率点转速/扭矩/效率等，并可单独折叠。支路数量与顶部选择保持一致。点击「保存电机输入参数」可将当前填写内容写入浏览器本地存储，刷新页面后自动恢复。
           </p>
+          <div class="motor-toolbar">
+            <button type="button" class="btn-add" id="saveMotorParams">保存电机输入参数</button>
+            <span class="motor-save-hint" id="motorSaveHint" aria-live="polite"></span>
+          </div>
           <div id="motorBranches"></div>
         </div>
       </div>
@@ -372,6 +391,9 @@
 
   <script>
     (function () {
+      var MOTOR_STORAGE_KEY = 'gearMotor_motorInput_v1';
+      var MOTOR_SNAP_VERSION = 1;
+
       /* --- config: options --- */
       var BRANCH_OPTIONS = [
         { v: 1, t: '单电机支路（1路）' },
@@ -395,6 +417,7 @@
       var gearBranchesEl = document.getElementById('gearBranches');
       var shaftBranchesEl = document.getElementById('shaftBranches');
       var housingListEl = document.getElementById('housingList');
+      var motorSaveHintEl = document.getElementById('motorSaveHint');
 
       BRANCH_OPTIONS.forEach(function (o) {
         var opt = document.createElement('option');
@@ -418,6 +441,100 @@
       /* --- helpers --- */
       function getN() {
         return parseInt(branchCountEl.value, 10) || 1;
+      }
+
+      function motorFieldSuffixes() {
+        return [
+          'n0-speed',
+          'n0-current',
+          'stall-torque',
+          'stall-current',
+          'eta-speed',
+          'eta-torque',
+          'eta-max'
+        ];
+      }
+
+      function readMotorInput(id) {
+        var el = document.getElementById(id);
+        return el ? el.value : '';
+      }
+
+      function writeMotorInput(id, val) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.value = val === undefined || val === null || val === '' ? '' : String(val);
+      }
+
+      function collectMotorSnapshot() {
+        var n = getN();
+        var branches = [];
+        var suf = motorFieldSuffixes();
+        for (var i = 0; i < n; i++) {
+          var bid = 'motor-branch-' + i;
+          var row = {};
+          suf.forEach(function (s) {
+            var key = s.replace(/-([a-z])/g, function (_, c) {
+              return c.toUpperCase();
+            });
+            row[key] = readMotorInput(bid + '-' + s);
+          });
+          branches.push(row);
+        }
+        return {
+          v: MOTOR_SNAP_VERSION,
+          branchCount: branchCountEl.value,
+          layoutMode: layoutModeEl.value,
+          motorFold: motorFold.slice(),
+          branches: branches
+        };
+      }
+
+      function loadMotorSnapshot() {
+        try {
+          var raw = localStorage.getItem(MOTOR_STORAGE_KEY);
+          if (!raw) return null;
+          var data = JSON.parse(raw);
+          if (!data || data.v !== MOTOR_SNAP_VERSION || !Array.isArray(data.branches)) return null;
+          var bc = parseInt(data.branchCount, 10);
+          if (isNaN(bc) || bc < 1 || bc > 6) return null;
+          return data;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function applyMotorBranchFields(branches) {
+        var n = getN();
+        var suf = motorFieldSuffixes();
+        for (var i = 0; i < n; i++) {
+          var b = branches[i];
+          if (!b) continue;
+          var bid = 'motor-branch-' + i;
+          suf.forEach(function (s) {
+            var key = s.replace(/-([a-z])/g, function (_, c) {
+              return c.toUpperCase();
+            });
+            if (Object.prototype.hasOwnProperty.call(b, key)) {
+              writeMotorInput(bid + '-' + s, b[key]);
+            }
+          });
+        }
+      }
+
+      function saveMotorParams() {
+        try {
+          localStorage.setItem(MOTOR_STORAGE_KEY, JSON.stringify(collectMotorSnapshot()));
+          if (motorSaveHintEl) {
+            motorSaveHintEl.textContent = '已保存到本机浏览器，刷新页面后将自动载入。';
+            motorSaveHintEl.classList.add('is-ok');
+          }
+        } catch (e) {
+          if (motorSaveHintEl) {
+            motorSaveHintEl.textContent = '保存失败（可能已禁用本地存储）。';
+            motorSaveHintEl.classList.remove('is-ok');
+          }
+        }
       }
 
       /* --- render: motor branches --- */
@@ -455,16 +572,21 @@
             var bid = 'motor-branch-' + i;
             body.innerHTML =
               '<div class="row-2">' +
-              '<div class="field"><label for="' + bid + '-n0-speed">空载转速</label>' +
+              '<div class="field"><label for="' + bid + '-n0-speed">空载转速（r/min）</label>' +
               '<input type="number" id="' + bid + '-n0-speed" step="any" min="0" placeholder="r/min" title="单位：r/min"></div>' +
-              '<div class="field"><label for="' + bid + '-n0-current">空载电流</label>' +
+              '<div class="field"><label for="' + bid + '-n0-current">空载电流（A）</label>' +
               '<input type="number" id="' + bid + '-n0-current" step="any" min="0" placeholder="A" title="单位：A"></div></div>' +
               '<div class="row-2" style="margin-top:12px">' +
-              '<div class="field"><label for="' + bid + '-stall-torque">堵转扭矩</label>' +
+              '<div class="field"><label for="' + bid + '-stall-torque">堵转扭矩（N·m）</label>' +
               '<input type="number" id="' + bid + '-stall-torque" step="any" min="0" placeholder="N·m" title="单位：N·m"></div>' +
-              '<div class="field"><label for="' + bid + '-stall-current">堵转电流</label>' +
+              '<div class="field"><label for="' + bid + '-stall-current">堵转电流（A）</label>' +
               '<input type="number" id="' + bid + '-stall-current" step="any" min="0" placeholder="A" title="单位：A"></div></div>' +
-              '<div class="field" style="margin-top:12px"><label for="' + bid + '-eta-max">最高效率点效率</label>' +
+              '<div class="row-2" style="margin-top:12px">' +
+              '<div class="field"><label for="' + bid + '-eta-speed">最高效率点转速（r/min）</label>' +
+              '<input type="number" id="' + bid + '-eta-speed" step="any" min="0" placeholder="r/min" title="单位：r/min"></div>' +
+              '<div class="field"><label for="' + bid + '-eta-torque">最高效率点扭矩（N·m）</label>' +
+              '<input type="number" id="' + bid + '-eta-torque" step="any" min="0" placeholder="N·m" title="单位：N·m"></div></div>' +
+              '<div class="field" style="margin-top:12px"><label for="' + bid + '-eta-max">最高效率点效率（%）</label>' +
               '<input type="number" id="' + bid + '-eta-max" step="0.01" min="0" max="100" placeholder="%" title="0～100，单位：%"></div>';
             wrap.appendChild(head);
             wrap.appendChild(body);
@@ -590,7 +712,28 @@
         housingListEl.appendChild(li);
       });
 
+      document.getElementById('saveMotorParams').addEventListener('click', saveMotorParams);
+
+      var loadedMotor = loadMotorSnapshot();
+      if (loadedMotor) {
+        branchCountEl.value = String(parseInt(loadedMotor.branchCount, 10));
+        layoutModeEl.value = loadedMotor.layoutMode || 'axial';
+        var loadN = getN();
+        motorFold = [];
+        for (var mi = 0; mi < loadN; mi++) {
+          motorFold[mi] = loadedMotor.motorFold && loadedMotor.motorFold[mi] === true;
+        }
+        if (motorSaveHintEl) {
+          motorSaveHintEl.textContent = '已从本机恢复上次保存的电机参数，可继续编辑或再次保存覆盖。';
+          motorSaveHintEl.classList.add('is-ok');
+        }
+      }
+
       syncDynamic();
+
+      if (loadedMotor) {
+        applyMotorBranchFields(loadedMotor.branches);
+      }
     })();
   </script>
 </body>

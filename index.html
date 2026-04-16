@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模组输入 / 输出模块</title>
+  <style>
+    /* --- tokens --- */
+    :root {
+      --blue: #1565c0;
+      --blue-soft: #1976d2;
+      --border: #e0e6ed;
+      --bg-page: #eef2f7;
+      --bg-card: #fff;
+      --text: #263238;
+      --muted: #607d8b;
+      --btn: #e3f2fd;
+      --btn-hover: #bbdefb;
+      --radius: 10px;
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      background: var(--bg-page);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    /* --- layout --- */
+    .dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: 20px;
+      max-width: 1600px;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .dashboard { grid-template-columns: 1fr; }
+    }
+
+    .col-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--blue);
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--blue);
+    }
+
+    /* --- components --- */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .card--top { padding: 18px 20px 20px; }
+
+    .card__title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--blue);
+      margin-bottom: 16px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 24px;
+    }
+
+    @media (max-width: 640px) {
+      .row-2 { grid-template-columns: 1fr; }
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .field select, .field input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fafbfc;
+    }
+
+    .field select:focus, .field input:focus {
+      outline: none;
+      border-color: var(--blue-soft);
+      box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.12);
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-card);
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: linear-gradient(to bottom, #f8fafc, #f0f4f8);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel__head h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--blue);
+    }
+
+    .btn-fold {
+      padding: 5px 14px;
+      font-size: 12px;
+      border: none;
+      border-radius: 16px;
+      background: var(--btn);
+      color: var(--blue);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-fold:hover { background: var(--btn-hover); }
+
+    .panel__body {
+      padding: 14px 16px 16px;
+    }
+
+    .panel.is-collapsed .panel__body { display: none; }
+    .panel.is-collapsed .panel__head { border-bottom: none; }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      line-height: 1.65;
+    }
+
+    .sub-block {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 10px;
+      overflow: hidden;
+      background: #fafbfc;
+    }
+
+    .sub-block__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #eef4f9;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .sub-block__body { padding: 12px; font-size: 13px; color: var(--muted); }
+
+    .sub-block.is-collapsed .sub-block__body { display: none; }
+
+    .btn-small {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 14px;
+      border: none;
+      background: var(--btn);
+      color: var(--blue);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-small:hover { background: var(--btn-hover); }
+
+    .btn-add {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      font-size: 13px;
+      border: 1px dashed var(--blue-soft);
+      border-radius: 8px;
+      background: #f5f9ff;
+      color: var(--blue);
+      cursor: pointer;
+      font-family: inherit;
+      margin-bottom: 12px;
+    }
+
+    .btn-add:hover { background: #e8f0fe; }
+
+    .housing-list { list-style: none; }
+    .housing-list li {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      background: #fff;
+    }
+
+    .out-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 12px;
+      min-height: 100px;
+      overflow: hidden;
+    }
+
+    .out-card__title {
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--blue);
+      background: linear-gradient(to bottom, #f8fafc, #f0f4f8);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .out-card__body {
+      padding: 16px;
+      min-height: 72px;
+      background: #f9fafb;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .placeholder-dashed {
+      border: 1px dashed #cfd8dc;
+      border-radius: 6px;
+      padding: 14px;
+      text-align: center;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <!-- === page: dashboard === -->
+  <div class="dashboard">
+    <!-- === col: input === -->
+    <div class="col col--input">
+      <h1 class="col-title">输入模块</h1>
+
+      <!-- === block: branch-config === -->
+      <section class="card card--top" aria-label="模组电机支路总配置">
+        <h2 class="card__title">模组总的电机支路</h2>
+        <div class="row-2">
+          <div class="field">
+            <label for="branchCount">模组共有几条电机支路</label>
+            <select id="branchCount"></select>
+          </div>
+          <div class="field">
+            <label for="layoutMode">各电机支路空间排布方式</label>
+            <select id="layoutMode"></select>
+          </div>
+        </div>
+      </section>
+
+      <!-- === panel: motor === -->
+      <div class="panel" id="panelMotor" data-panel="motor">
+        <div class="panel__head">
+          <h3>电机模块</h3>
+          <button type="button" class="btn-fold" data-toggle-panel>折叠</button>
+        </div>
+        <div class="panel__body">
+          <p class="hint">
+            按上方「模组共有几条电机支路」生成对应数量的电机支路；每条支路可单独折叠。支路数量与顶部选择保持一致。
+          </p>
+          <div id="motorBranches"></div>
+        </div>
+      </div>
+
+      <!-- === panel: gear === -->
+      <div class="panel" id="panelGear" data-panel="gear">
+        <div class="panel__head">
+          <h3>齿轮传动模块</h3>
+          <button type="button" class="btn-fold" data-toggle-panel>折叠</button>
+        </div>
+        <div class="panel__body">
+          <p class="hint">
+            每一电机支路对应一条齿轮传动支路。可为每条支路选择传动级数，并逐级编辑传动类型与传动比。
+          </p>
+          <div id="gearBranches"></div>
+        </div>
+      </div>
+
+      <!-- === panel: housing === -->
+      <div class="panel" id="panelHousing" data-panel="housing">
+        <div class="panel__head">
+          <h3>外壳模块</h3>
+          <button type="button" class="btn-fold" data-toggle-panel>折叠</button>
+        </div>
+        <div class="panel__body">
+          <p class="hint">
+            可添加多个壳体零件，各自维护材料、密度、三维文件等信息；输出模块中将按零件分别列出。
+          </p>
+          <button type="button" class="btn-add" id="addHousingPart">+ 添加壳体零件</button>
+          <ul class="housing-list" id="housingList"></ul>
+        </div>
+      </div>
+
+      <!-- === panel: shaft === -->
+      <div class="panel" id="panelShaft" data-panel="shaft">
+        <div class="panel__head">
+          <h3>输出轴连接模块</h3>
+          <button type="button" class="btn-fold" data-toggle-panel>折叠</button>
+        </div>
+        <div class="panel__body">
+          <p class="hint">
+            与电机支路数量一致：为每条支路选择连接方式并填写用于高度校核等参数。
+          </p>
+          <div id="shaftBranches"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- === col: output === -->
+    <div class="col col--output">
+      <h1 class="col-title">输出模块</h1>
+
+      <section class="out-card" id="out-performance">
+        <div class="out-card__title">模组性能模块</div>
+        <div class="out-card__body">
+          <div class="placeholder-dashed">计算结果占位（性能曲线、效率等）</div>
+        </div>
+      </section>
+      <section class="out-card" id="out-strength">
+        <div class="out-card__title">强度计算模块</div>
+        <div class="out-card__body">
+          <div class="placeholder-dashed">计算结果占位（应力、安全系数等）</div>
+        </div>
+      </section>
+      <section class="out-card" id="out-thermal">
+        <div class="out-card__title">温升模块</div>
+        <div class="out-card__body">
+          <div class="placeholder-dashed">计算结果占位（温升、热阻等）</div>
+        </div>
+      </section>
+      <section class="out-card" id="out-weight">
+        <div class="out-card__title">模组重量模块</div>
+        <div class="out-card__body">
+          <div class="placeholder-dashed">计算结果占位（总重、分件重量）</div>
+        </div>
+      </section>
+      <section class="out-card" id="out-cost">
+        <div class="out-card__title">加工制造工艺与成本估算模块</div>
+        <div class="out-card__body">
+          <div class="placeholder-dashed">计算结果占位（工艺路线、成本估算）</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      /* --- config: options --- */
+      var BRANCH_OPTIONS = [
+        { v: 1, t: '单电机支路（1路）' },
+        { v: 2, t: '双电机支路（2路）' },
+        { v: 3, t: '三电机支路（3路）' },
+        { v: 4, t: '四电机支路（4路）' },
+        { v: 5, t: '五电机支路（5路）' },
+        { v: 6, t: '六电机支路（6路）' }
+      ];
+      var LAYOUT_OPTIONS = [
+        { v: 'axial', t: '单路，沿模组轴向布置' },
+        { v: 'sym', t: '双路，模组两侧对称布置' },
+        { v: 'array', t: '阵列，垂直于轴向' },
+        { v: 'other', t: '其他排布方式' }
+      ];
+      var STAGE_OPTIONS = [1, 2, 3, 4];
+
+      var branchCountEl = document.getElementById('branchCount');
+      var layoutModeEl = document.getElementById('layoutMode');
+      var motorBranchesEl = document.getElementById('motorBranches');
+      var gearBranchesEl = document.getElementById('gearBranches');
+      var shaftBranchesEl = document.getElementById('shaftBranches');
+      var housingListEl = document.getElementById('housingList');
+
+      BRANCH_OPTIONS.forEach(function (o) {
+        var opt = document.createElement('option');
+        opt.value = String(o.v);
+        opt.textContent = o.t;
+        branchCountEl.appendChild(opt);
+      });
+      branchCountEl.value = '3';
+
+      LAYOUT_OPTIONS.forEach(function (o) {
+        var opt = document.createElement('option');
+        opt.value = o.v;
+        opt.textContent = o.t;
+        layoutModeEl.appendChild(opt);
+      });
+      layoutModeEl.value = 'axial';
+
+      var motorFold = [];
+      var housingIndex = 0;
+
+      /* --- helpers --- */
+      function getN() {
+        return parseInt(branchCountEl.value, 10) || 1;
+      }
+
+      /* --- render: motor branches --- */
+      function renderMotorBranches() {
+        var n = getN();
+        var prev = motorFold.slice(0, n);
+        motorFold = [];
+        for (var i = 0; i < n; i++) motorFold[i] = prev[i] === true;
+
+        motorBranchesEl.innerHTML = '';
+        for (var j = 0; j < n; j++) {
+          (function (idx) {
+            var i = idx;
+            var wrap = document.createElement('div');
+            wrap.className = 'sub-block' + (motorFold[i] ? ' is-collapsed' : '');
+
+            var head = document.createElement('div');
+            head.className = 'sub-block__head';
+            var span = document.createElement('span');
+            span.textContent = '电机支路 · ' + (i + 1);
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-small';
+            btn.textContent = motorFold[i] ? '展开' : '折叠';
+            btn.addEventListener('click', function () {
+              motorFold[i] = !motorFold[i];
+              wrap.classList.toggle('is-collapsed', motorFold[i]);
+              btn.textContent = motorFold[i] ? '展开' : '折叠';
+            });
+            head.appendChild(span);
+            head.appendChild(btn);
+
+            var body = document.createElement('div');
+            body.className = 'sub-block__body';
+            var ph = document.createElement('div');
+            ph.className = 'placeholder-dashed';
+            ph.textContent = '支路 ' + (i + 1) + '：电机型号、额定参数、接线等（表单占位）';
+            body.appendChild(ph);
+            wrap.appendChild(head);
+            wrap.appendChild(body);
+            motorBranchesEl.appendChild(wrap);
+          })(j);
+        }
+      }
+
+      /* --- render: gear branches --- */
+      function renderGearBranches() {
+        var n = getN();
+        gearBranchesEl.innerHTML = '';
+        for (var j = 0; j < n; j++) {
+          var wrap = document.createElement('div');
+          wrap.className = 'sub-block';
+
+          var head = document.createElement('div');
+          head.className = 'sub-block__head';
+          head.textContent = '齿轮传动支路 · ' + (j + 1);
+
+          var body = document.createElement('div');
+          body.className = 'sub-block__body';
+
+          var field = document.createElement('div');
+          field.className = 'field';
+          field.style.marginBottom = '10px';
+          var lab = document.createElement('label');
+          lab.textContent = '传动级数';
+          var sel = document.createElement('select');
+          sel.className = 'stage-select';
+          STAGE_OPTIONS.forEach(function (s) {
+            var o = document.createElement('option');
+            o.value = String(s);
+            o.textContent = String(s) + ' 级';
+            sel.appendChild(o);
+          });
+          field.appendChild(lab);
+          field.appendChild(sel);
+
+          var stagesBox = document.createElement('div');
+          stagesBox.className = 'stages-box';
+
+          function fillStages() {
+            var k = parseInt(sel.value, 10) || 1;
+            stagesBox.innerHTML = '';
+            for (var s = 1; s <= k; s++) {
+              var row = document.createElement('div');
+              row.style.marginBottom = '8px';
+              row.innerHTML =
+                '<div class="row-2" style="gap:10px">' +
+                '<div class="field" style="margin:0"><label>第 ' + s + ' 级 · 类型</label>' +
+                '<select><option>圆柱齿轮</option><option>行星齿轮</option><option>蜗杆蜗轮</option></select></div>' +
+                '<div class="field" style="margin:0"><label>第 ' + s + '级 · 传动比</label>' +
+                '<input type="number" step="0.01" value="1" placeholder="i"></div></div>';
+              stagesBox.appendChild(row);
+            }
+          }
+          sel.addEventListener('change', fillStages);
+          fillStages();
+
+          body.appendChild(field);
+          body.appendChild(stagesBox);
+          wrap.appendChild(head);
+          wrap.appendChild(body);
+          gearBranchesEl.appendChild(wrap);
+        }
+      }
+
+      /* --- render: shaft branches --- */
+      function renderShaftBranches() {
+        var n = getN();
+        shaftBranchesEl.innerHTML = '';
+        for (var j = 0; j < n; j++) {
+          var wrap = document.createElement('div');
+          wrap.className = 'sub-block';
+
+          var head = document.createElement('div');
+          head.className = 'sub-block__head';
+          head.textContent = '输出轴连接 · 支路 ' + (j + 1);
+
+          var body = document.createElement('div');
+          body.className = 'sub-block__body';
+          body.innerHTML =
+            '<div class="row-2">' +
+            '<div class="field"><label>连接方式</label>' +
+            '<select><option>联轴器直联</option><option>花键连接</option><option>胀紧套</option><option>其他</option></select></div>' +
+            '<div class="field"><label>高度校核相关参数（占位）</label>' +
+            '<input type="text" placeholder="如安装高度、公差等"></div></div>';
+
+          wrap.appendChild(head);
+          wrap.appendChild(body);
+          shaftBranchesEl.appendChild(wrap);
+        }
+      }
+
+      /* --- sync --- */
+      function syncDynamic() {
+        renderMotorBranches();
+        renderGearBranches();
+        renderShaftBranches();
+      }
+
+      /* --- events --- */
+      branchCountEl.addEventListener('change', syncDynamic);
+      layoutModeEl.addEventListener('change', function () { /* 布局仅展示，可扩展 */ });
+
+      document.querySelectorAll('[data-toggle-panel]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var panel = btn.closest('.panel');
+          var collapsed = panel.classList.toggle('is-collapsed');
+          btn.textContent = collapsed ? '展开' : '折叠';
+        });
+      });
+
+      document.getElementById('addHousingPart').addEventListener('click', function () {
+        housingIndex += 1;
+        var li = document.createElement('li');
+        li.innerHTML =
+          '<strong>壳体零件 #' + housingIndex + '</strong> ' +
+          '· 材料 <input type="text" placeholder="如铝合金" style="width:100px;padding:4px;margin:0 6px"> ' +
+          '密度 <input type="number" step="0.01" placeholder="g/cm³" style="width:72px;padding:4px;margin:0 6px"> ' +
+          '3D 文件 <input type="text" placeholder="路径/文件名" style="width:140px;padding:4px">';
+        housingListEl.appendChild(li);
+      });
+
+      syncDynamic();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Cursor（本地配置，一般不入库）
+.cursor/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Editor / IDE（按需保留或删除）
+#.vscode/

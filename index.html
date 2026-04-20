@@ -1724,7 +1724,6 @@
       }
 
       /* 内存里暂存「一整路」参数，并记住是从哪一路复制的（批量粘贴时要跳过来源路） */
-      /* 内存里暂存「一整路」参数，并记住是从哪一路复制的（批量粘贴时要跳过来源路） */
       function copyMotorBranchParams(i) {
         motorBranchParamClipboard = collectSingleBranchRow(i);
         motorBranchClipboardSourceIndex = i;
@@ -1735,7 +1734,6 @@
       }
 
       /* 把剪贴板里的那一路参数覆盖到第 i 路 */
-      /* 把剪贴板里的那一路参数覆盖到第 i 路 */
       function pasteMotorBranchParams(i) {
         if (!motorBranchParamClipboard) {
           showMotorClipboardHint('请先在某一电机支路标题栏点击「复制参数」。', false);
@@ -1745,7 +1743,6 @@
         showMotorClipboardHint('已将参数粘贴到支路 ' + (i + 1) + '。', true);
       }
 
-      /* 粘贴到除「复制来源」以外的所有路 */
       /* 粘贴到除「复制来源」以外的所有路 */
       function pasteMotorBranchParamsToOthers() {
         if (!motorBranchParamClipboard) {
@@ -1763,7 +1760,6 @@
         showMotorClipboardHint('已粘贴到 ' + cnt + ' 条支路（已跳过复制来源支路）。', true);
       }
 
-      /* 覆盖全部支路（包括来源路） */
       /* 覆盖全部支路（包括来源路） */
       function pasteMotorBranchParamsToAll() {
         if (!motorBranchParamClipboard) {
@@ -2197,6 +2193,10 @@
         if (t !== null && t > 0) return t;
         t = readInputFloatById(bid + '-stall-torque');
         if (t !== null && t > 0) return t;
+        var gcm = readInputFloatById(bid + '-stall-gcm');
+        if (gcm !== null && gcm > 0) return gcm * STALL_GCM_TO_NM;
+        var mnm = readInputFloatById(bid + '-stall-mnm');
+        if (mnm !== null && mnm > 0) return mnm * STALL_MNM_TO_NM;
         return null;
       }
 
@@ -2389,18 +2389,26 @@
           var etaStage = Math.pow(etaCh, 1 / kSt);
 
           var iTotal = 1;
+          var ratioOkCount = 0;
           var ratioErrs = [];
           var s;
           for (s = 1; s <= kSt; s++) {
             var sr = computeStageRatio(dof, s);
-            if (sr.i !== null && isFinite(sr.i)) iTotal *= sr.i;
-            else ratioErrs.push('第' + s + '级:' + (sr.err || '—'));
+            if (sr.i !== null && isFinite(sr.i) && sr.i > 0) {
+              iTotal *= sr.i;
+              ratioOkCount++;
+            } else {
+              ratioErrs.push('第' + s + '级:' + (sr.err || '—'));
+            }
+          }
+          if (kSt > 0 && ratioOkCount === 0) {
+            iTotal = null;
           }
 
           var Tin = readGearBranchTinNm(dof);
           var nMot = readMotorBranchSpeedRpm(dof);
-          var nOut = nMot !== null && iTotal > 0 ? nMot / iTotal : null;
-          var Tout = Tin !== null && Tin > 0 ? Tin * iTotal * etaCh : null;
+          var nOut = nMot !== null && iTotal !== null && iTotal > 0 ? nMot / iTotal : null;
+          var Tout = Tin !== null && Tin > 0 && iTotal !== null && iTotal > 0 ? Tin * iTotal * etaCh : null;
           var omegaOut = nOut !== null ? (nOut * Math.PI) / 30 : null;
           var Pout = Tout !== null && omegaOut !== null ? Tout * omegaOut : null;
 
@@ -2413,7 +2421,7 @@
             '<table class="out-result-table"><tbody>' +
             '<tr><th>项目</th><th>数值</th></tr>' +
             '<tr><td>齿轮链总传动比 i<sub>总</sub>（各级相乘）</td><td>' +
-            fmtNum(iTotal, 4) +
+            (iTotal !== null && isFinite(iTotal) ? fmtNum(iTotal, 4) : '—') +
             '</td></tr>' +
             '<tr><td>链传动效率 η<sub>sys</sub>（四分项乘积）</td><td>' +
             fmtNum(etaCh * 100, 2) +

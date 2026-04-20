@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<!--
+  【本页做什么】桌面级机械狗测试用例清单：按章节（结构、跌落、电源、控制…）用表格列出用例，便于评审或测试计划引用。
+
+  【怎么读代码】
+  · <style>：深色主题、导航条、表格样式。
+  · HTML：`<nav>` 里是章节锚点链接；`<main>` 里多个 `<section id="...">` 对应各章。
+  · 本页以静态内容为主，一般没有复杂脚本；浏览器点导航可跳到对应章节（hash 链接）。
+
+  【与根目录 index.html】相互独立，无引用关系。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>桌面级机械狗 — 测试用例全集</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --border: #2d3a4f;
+      --text: #e8edf4;
+      --muted: #8b9bb4;
+      --accent: #3d9cf0;
+      --ok: #3ecf8e;
+      --warn: #f0b429;
+      --crit: #f07178;
+      --mono: "JetBrains Mono", "Consolas", "SF Mono", monospace;
+      --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 15px;
+    }
+    header {
+      padding: 2rem 1.5rem 1.5rem;
+      background: linear-gradient(180deg, #15202b 0%, var(--bg) 100%);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 {
+      margin: 0 0 0.5rem;
+      font-size: 1.65rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 52rem;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      margin-top: 1rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .meta span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(15, 20, 25, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1rem;
+    }
+    nav ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.75rem;
+      max-width: 72rem;
+      margin-inline: auto;
+    }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.82rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+    }
+    nav a:hover { color: var(--accent); background: var(--panel); }
+    main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    section {
+      margin-bottom: 2.5rem;
+      scroll-margin-top: 3.5rem;
+    }
+    h2 {
+      font-size: 1.2rem;
+      margin: 0 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      color: #fff;
+    }
+    h3 {
+      font-size: 1rem;
+      margin: 1.5rem 0 0.75rem;
+      color: #c5d4e8;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      margin-bottom: 1rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .legend code { font-family: var(--mono); font-size: 0.78rem; }
+    .p0 { color: var(--crit); }
+    .p1 { color: var(--warn); }
+    .p2 { color: var(--accent); }
+    .p3 { color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 0.55rem 0.65rem;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #222d3d;
+      color: #b8c8dc;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(61, 156, 240, 0.06); }
+    .tcid { font-family: var(--mono); color: var(--accent); white-space: nowrap; }
+    .pri { font-family: var(--mono); font-size: 0.78rem; }
+    .steps ol { margin: 0.25rem 0 0; padding-left: 1.15rem; }
+    .steps li { margin-bottom: 0.2rem; }
+    footer {
+      padding: 1.5rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+    @media print {
+      nav { position: static; }
+      body { background: #fff; color: #111; }
+      :root {
+        --bg: #fff; --panel: #f7f7f7; --border: #ccc;
+        --text: #111; --muted: #444; --accent: #06c;
+      }
+      header { background: #f0f0f0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>桌面级机械狗 — 测试用例全集</h1>
+    <p>覆盖机械结构、执行器与传感、嵌入式控制、运动与安全、通信与上位机、量产与法规等维度的可执行测试条目；并包含<strong>寿命与耐久</strong>、<strong>可靠性强化</strong>、<strong>跳跃与着陆</strong>、<strong>预设动作/表演</strong>、<strong>跌落与机械冲击</strong>等专项。适用于研发验证（DVT）、生产试产（PVT）与例行回归；可按项目裁剪优先级与抽样策略。</p>
+    <div class="meta">
+      <span><span class="badge">文档类型</span> 测试规格 / 用例库</span>
+      <span><span class="badge">适用阶段</span> EVT · DVT · PVT · MP</span>
+      <span><span class="badge">版本</span> v1.1</span>
+    </div>
+  </header>
+
+  <nav aria-label="目录">
+    <ul>
+      <li><a href="#sec-mechanical">机械结构</a></li>
+      <li><a href="#sec-shock">跌落与冲击</a></li>
+      <li><a href="#sec-actuator">执行器与传动</a></li>
+      <li><a href="#sec-power">电源与配电</a></li>
+      <li><a href="#sec-sensor">传感与标定</a></li>
+      <li><a href="#sec-embedded">嵌入式与RTOS</a></li>
+      <li><a href="#sec-motion">运动与控制</a></li>
+      <li><a href="#sec-jump">跳跃与着陆</a></li>
+      <li><a href="#sec-trick">动作与表演</a></li>
+      <li><a href="#sec-safety">安全与容错</a></li>
+      <li><a href="#sec-comm">通信与协议</a></li>
+      <li><a href="#sec-app">上位机与SDK</a></li>
+      <li><a href="#sec-env">环境与可靠性</a></li>
+      <li><a href="#sec-life">寿命与耐久</a></li>
+      <li><a href="#sec-reliability">可靠性强化</a></li>
+      <li><a href="#sec-mfg">制造与售后</a></li>
+      <li><a href="#sec-compliance">合规与文档</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <div class="legend">
+      <span class="p0"><code>P0</code> 阻断发布 / 安全风险</span>
+      <span class="p1"><code>P1</code> 核心功能 / 主要体验</span>
+      <span class="p2"><code>P2</code> 次要功能 / 边界场景</span>
+      <span class="p3"><code>P3</code> 优化项 / 长尾</span>
+    </div>
+
+    <!-- 机械结构 -->
+    <section id="sec-mechanical">
+      <h2>1. 机械结构与装配</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">MECH-001</td><td class="pri p0">P0</td>
+            <td>整机外观与关键紧固件扭矩抽检</td>
+            <td>扭力扳手已校准；样机完成装配</td>
+            <td class="steps"><ol><li>按BOM核对螺钉规格与数量</li><li>对机架、髋/膝关节主承力螺钉按工艺扭矩复紧</li><li>目视检查防松标记、垫片与胶合处</li></ol></td>
+            <td>无错装漏装；扭矩在图纸公差内；无裂纹、毛刺刺手</td>
+          </tr>
+          <tr>
+            <td class="tcid">MECH-002</td><td class="pri p1">P1</td>
+            <td>腿部机构零位与装配一致性</td>
+            <td>未上电或处于维护模式</td>
+            <td class="steps"><ol><li>四条腿置于标定治具零位</li><li>测量各关节机械零位与治具基准偏差</li><li>互换左右腿组件（如设计允许）复测</li></ol></td>
+            <td>偏差在工艺限内；左右对称性满足图纸；无结构性干涉</td>
+          </tr>
+          <tr>
+            <td class="tcid">MECH-003</td><td class="pri p1">P1</td>
+            <td>足端触地材料磨损与防滑</td>
+            <td>新足端或达到规定里程</td>
+            <td class="steps"><ol><li>在干/湿桌面（或标准摩擦板）测量静摩擦系数</li><li>记录足端磨损量与花纹残留</li></ol></td>
+            <td>摩擦与磨损在规格内；无异常剥落；防滑满足运动包线</td>
+          </tr>
+          <tr>
+            <td class="tcid">MECH-004</td><td class="pri p2">P2</td>
+            <td>跌落与桌面边缘抗倾覆（快速筛检）</td>
+            <td>安全围栏；高速摄影可选</td>
+            <td class="steps"><ol><li>按标准高度角跌落（或桌面推落）</li><li>检查结构件、线束、关节齿隙</li><li>完整包装/冲击台/重复跌落见专项 SHOCK</li></ol></td>
+            <td>无功能丧失；无危险尖角外露；关键紧固无松动；专项剖面见「跌落与机械冲击」</td>
+          </tr>
+          <tr>
+            <td class="tcid">MECH-005</td><td class="pri p2">P2</td>
+            <td>线束走线与最小弯曲半径</td>
+            <td>完成整机组装</td>
+            <td class="steps"><ol><li>各关节运动至极限行程多次</li><li>检查线束固定点、应力锥、护套</li></ol></td>
+            <td>无磨破、无异常拉扯；弯曲半径≥规格；连接器无松脱</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 跌落与机械冲击 -->
+    <section id="sec-shock">
+      <h2>专项 · 跌落与机械冲击</h2>
+      <p style="color:var(--muted);font-size:0.9rem;margin:-0.5rem 0 1rem;">依据企标或 ISTA / IEC 60068-2-27 / GB/T 2423 等选用；桌面级产品建议分别定义<strong>运输包装态</strong>与<strong>裸机误操作态</strong>两档高度与次数。冲击波形、峰值加速度与脉宽需与夹具、地面（钢板/木板/地毯）一并固化。</p>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">SHOCK-001</td><td class="pri p1">P1</td>
+            <td>包装件自由跌落（六面十二棱八角抽样）</td>
+            <td>充满电或假电；易碎标与缓冲材料按量产BOM</td>
+            <td class="steps"><ol><li>按标准跌落高度与次数逐面/棱/角释放</li><li>每轮后开箱目检与上电功能测</li><li>记录外壳凹陷、屏幕/灯罩裂纹</li></ol></td>
+            <td>功能与结构合格；无电池热失控征兆；开箱不良率≤目标</td>
+          </tr>
+          <tr>
+            <td class="tcid">SHOCK-002</td><td class="pri p1">P1</td>
+            <td>裸机桌面滚落 / 边沿滑落</td>
+            <td>标准办公桌高度；地面为标定材质</td>
+            <td class="steps"><ol><li>模拟用户推移至桌沿自然滑落（多姿态）</li><li>高速摄影记录着地足/壳体首先接触点</li><li>复测关节齿隙、编码器零漂、IMU噪声</li></ol></td>
+            <td>可自恢复站立或安全趴下；无永久变形导致卡滞；关键传感漂移在复校范围内</td>
+          </tr>
+          <tr>
+            <td class="tcid">SHOCK-003</td><td class="pri p2">P2</td>
+            <td>机械冲击台半正弦脉冲（非包装）</td>
+            <td>夹具模拟刚性安装或橡胶脚垫；加速度计贴关键部位</td>
+            <td class="steps"><ol><li>三轴各向施加规定峰值加速度与脉宽</li><li>前后功能与结构对比</li></ol></td>
+            <td>无焊点开裂、连接器瞬断；存储介质无损坏；日志无异常复位风暴</td>
+          </tr>
+          <tr>
+            <td class="tcid">SHOCK-004</td><td class="pri p2">P2</td>
+            <td>重复跌落耐久（低高度高次数）</td>
+            <td>自动化释放治具；每 N 次深度点检</td>
+            <td class="steps"><ol><li>规定高度重复跌落至目标次数或失效</li><li>统计首次功能失效周次与磨损部位</li></ol></td>
+            <td>寿命曲线可接受；失效模式与设计预判一致；无突发安全风险</td>
+          </tr>
+          <tr>
+            <td class="tcid">SHOCK-005</td><td class="pri p0">P0</td>
+            <td>跌落后安全状态与电池隔离</td>
+            <td>满电；热成像与烟感监护</td>
+            <td class="steps"><ol><li>最严苛姿态跌落后静置观察</li><li>尝试远程唤醒与本地按键</li><li>检查BMS锁死、壳体穿刺风险</li></ol></td>
+            <td>无冒烟起火；短路保护可靠；用户可获知“禁止充电/送修”明确提示</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 执行器 -->
+    <section id="sec-actuator">
+      <h2>2. 执行器、减速器与传动</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">ACT-001</td><td class="pri p0">P0</td>
+            <td>关节堵转保护与温升</td>
+            <td>热成像仪；维护模式可单独驱动关节</td>
+            <td class="steps"><ol><li>在安全夹具内对单关节施加堵转</li><li>记录电流、驱动器温度、电机温升曲线</li><li>确认软件/硬件限流与关断策略触发</li></ol></td>
+            <td>在时限内触发保护；无冒烟异味；恢复后关节可正常伺服</td>
+          </tr>
+          <tr>
+            <td class="tcid">ACT-002</td><td class="pri p1">P1</td>
+            <td>齿隙、背隙与重复定位</td>
+            <td>外部编码器或激光测距辅助</td>
+            <td class="steps"><ol><li>小幅度正反向运动测量迟滞</li><li>重复同一位姿 N 次统计分散</li></ol></td>
+            <td>齿隙/重复精度满足控制模型假设；无异常啸叫</td>
+          </tr>
+          <tr>
+            <td class="tcid">ACT-003</td><td class="pri p1">P1</td>
+            <td>全关节最大连续扭矩与duty cycle</td>
+            <td>散热环境符合规格（自然/小风扇）</td>
+            <td class="steps"><ol><li>按负载谱循环运行规定时间</li><li>记录驱动器报错、降额事件</li></ol></td>
+            <td>无过热关机；性能降额符合设计；日志完整</td>
+          </tr>
+          <tr>
+            <td class="tcid">ACT-004</td><td class="pri p2">P2</td>
+            <td>谐波/行星减速器润滑与异响</td>
+            <td>静音室或本底噪声记录</td>
+            <td class="steps"><ol><li>慢速扫频运动</li><li>FFT分析振动与噪声峰值</li></ol></td>
+            <td>无异响频带突变；与黄金样机对比在容差内</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 电源 -->
+    <section id="sec-power">
+      <h2>3. 电源、电池与配电</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">PWR-001</td><td class="pri p0">P0</td>
+            <td>过充过放与电池保护板（BMS）</td>
+            <td>专用电源模拟器或安全实验柜</td>
+            <td class="steps"><ol><li>模拟过压/欠压/过流/短路（按认证方案）</li><li>记录切断时间与恢复策略</li></ol></td>
+            <td>BMS 可靠切断；无热失控迹象；符合安全策略</td>
+          </tr>
+          <tr>
+            <td class="tcid">PWR-002</td><td class="pri p1">P1</td>
+            <td>续航与功耗分解</td>
+            <td>充满电；标准环境温度</td>
+            <td class="steps"><ol><li>静止待机、慢走、快跑、算力满载组合场景</li><li>记录瓦时与SOC曲线</li></ol></td>
+            <td>续航不低于标称下限；SOC估算误差在规格内</td>
+          </tr>
+          <tr>
+            <td class="tcid">PWR-003</td><td class="pri p1">P1</td>
+            <td>充电兼容性（PD/专用适配器）</td>
+            <td>多种充电头与线缆</td>
+            <td class="steps"><ol><li>阶梯切换输入功率</li><li>监测温升与充电电流纹波</li></ol></td>
+            <td>握手与功率协商正确；无重启；壳温合格</td>
+          </tr>
+          <tr>
+            <td class="tcid">PWR-004</td><td class="pri p2">P2</td>
+            <td>低压降额与关节协同</td>
+            <td>可调电源模拟电池 sag</td>
+            <td class="steps"><ol><li>逐步降低输入电压至截止前</li><li>观察运动能力与告警</li></ol></td>
+            <td>平滑降性能或安全停机；用户提示明确；数据落盘</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 传感 -->
+    <section id="sec-sensor">
+      <h2>4. 传感融合与标定</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">SEN-001</td><td class="pri p1">P1</td>
+            <td>IMU 零偏、温漂与 Allan 方差</td>
+            <td>隔振台；温控箱可选</td>
+            <td class="steps"><ol><li>静止采集长序列</li><li>变温循环复测</li></ol></td>
+            <td>噪声与漂移在滤波器设计范围内；出厂标定参数可写入</td>
+          </tr>
+          <tr>
+            <td class="tcid">SEN-002</td><td class="pri p1">P1</td>
+            <td>关节编码器绝对/相对一致性</td>
+            <td>标定软件与治具</td>
+            <td class="steps"><ol><li>全行程多点比对外部参考</li><li>断电重启后重复</li></ol></td>
+            <td>误差曲线可补偿；重复上电偏差在限内</td>
+          </tr>
+          <tr>
+            <td class="tcid">SEN-003</td><td class="pri p2">P2</td>
+            <td>足端力/触地检测（如有）</td>
+            <td>标准砝码或测力台</td>
+            <td class="steps"><ol><li>单足静态加载标定</li><li>动态踏步下事件触发时序</li></ol></td>
+            <td>触地判定延迟与误触发率在规格内</td>
+          </tr>
+          <tr>
+            <td class="tcid">SEN-004</td><td class="pri p2">P2</td>
+            <td>视觉/深度（如有）标定与同步</td>
+            <td>标定板；时间同步测量</td>
+            <td class="steps"><ol><li>相机内外参标定</li><li>与IMU/关节时间戳对齐测试</li></ol></td>
+            <td>重投影误差合格；同步误差&lt;阈值</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 嵌入式 -->
+    <section id="sec-embedded">
+      <h2>5. 嵌入式软件、RTOS 与启动</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">EMB-001</td><td class="pri p0">P0</td>
+            <td>上电启动与安全自检（POST）</td>
+            <td>可串口/日志抓取</td>
+            <td class="steps"><ol><li>冷启动、热启动各多次</li><li>人为断开单个非关键传感器</li></ol></td>
+            <td>自检项完整；失败进入安全模式并提示；关键路径可恢复</td>
+          </tr>
+          <tr>
+            <td class="tcid">EMB-002</td><td class="pri p1">P1</td>
+            <td>控制周期抖动与最坏执行时间（WCET）</td>
+            <td>高优先级日志或trace</td>
+            <td class="steps"><ol><li>满载控制负载下长时间运行</li><li>统计周期直方图与丢周期</li></ol></td>
+            <td>无控制周期超时；抖动在允许范围；无静默死锁</td>
+          </tr>
+          <tr>
+            <td class="tcid">EMB-003</td><td class="pri p1">P1</td>
+            <td>OTA 升级与回滚</td>
+            <td>测试服务器或本地包</td>
+            <td class="steps"><ol><li>正常升级、断网续传、签名校验失败、双分区切换</li><li>模拟升级中断上电</li></ol></td>
+            <td>AB 分区可回滚；版本号与完整性校验正确；失败可恢复</td>
+          </tr>
+          <tr>
+            <td class="tcid">EMB-004</td><td class="pri p2">P2</td>
+            <td>看门狗与异常注入</td>
+            <td>调试构建或fault注入工具</td>
+            <td class="steps"><ol><li>触发任务饿死、栈溢出、非法内存访问（实验室）</li></ol></td>
+            <td>看门狗复位或降级运行；黑匣子记录关键现场</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 运动 -->
+    <section id="sec-motion">
+      <h2>6. 运动学、步态与控制性能</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">MOT-001</td><td class="pri p1">P1</td>
+            <td>平地直线跟踪与速度阶跃响应</td>
+            <td>标定地面；动捕或视觉里程计可选</td>
+            <td class="steps"><ol><li>0.1–最大速度阶梯指令</li><li>记录姿态、足轨迹、跟踪误差</li></ol></td>
+            <td>无跌倒；超调与稳态误差在指标内；无异常振荡</td>
+          </tr>
+          <tr>
+            <td class="tcid">MOT-002</td><td class="pri p1">P1</td>
+            <td>转向、原地转向与最小转弯半径</td>
+            <td>开阔桌面</td>
+            <td class="steps"><ol><li>不同曲率路径跟踪</li><li>测量实际转弯半径与滑移</li></ol></td>
+            <td>满足包线；足端无持续打滑至失控</td>
+          </tr>
+          <tr>
+            <td class="tcid">MOT-003</td><td class="pri p1">P1</td>
+            <td>越障与台阶（产品宣称高度）</td>
+            <td>标准台阶治具</td>
+            <td class="steps"><ol><li>正向/侧向越障</li><li>重复成功率统计</li></ol></td>
+            <td>成功率≥规格；失败后能自恢复或安全趴下</td>
+          </tr>
+          <tr>
+            <td class="tcid">MOT-004</td><td class="pri p2">P2</td>
+            <td>外部扰动恢复（推、拉、轻踢）</td>
+            <td>护具与人身安全距离</td>
+            <td class="steps"><ol><li>站立与行走中分级扰动</li></ol></td>
+            <td>可恢复平衡或按策略安全停机；关节力矩不超限过久</td>
+          </tr>
+          <tr>
+            <td class="tcid">MOT-005</td><td class="pri p2">P2</td>
+            <td>模式切换：趴下–站立–行走–舞蹈（如有）</td>
+            <td>用户指令或脚本</td>
+            <td class="steps"><ol><li>快速连续切换模式</li><li>边界状态组合测试</li></ol></td>
+            <td>状态机无非法跳转；过渡轨迹平滑；无奇异位形卡死</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 跳跃 -->
+    <section id="sec-jump">
+      <h2>专项 · 跳跃与动态着陆</h2>
+      <p style="color:var(--muted);font-size:0.9rem;margin:-0.5rem 0 1rem;">若产品未宣称跳跃能力，可将本专项降级为<strong>研发探索性</strong>或整章裁剪；宣称则需给出最大高度、连续次数、地面条件与安全禁区。</p>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">JUMP-001</td><td class="pri p1">P1</td>
+            <td>原地垂直跳：高度、滞空与着地稳定性</td>
+            <td>动捕/测距或标记点视频；标准地面</td>
+            <td class="steps"><ol><li>由低到高阶梯指令直至标称最大高度</li><li>记录质心轨迹、足端触地时序、关节峰值电流</li><li>连续重复至规定次数</li></ol></td>
+            <td>达到或优于标称高度容差；着陆≤N次步内恢复稳态；无跌倒失控</td>
+          </tr>
+          <tr>
+            <td class="tcid">JUMP-002</td><td class="pri p1">P1</td>
+            <td>前向/侧向跳跃与落点精度</td>
+            <td>开阔场地；落区标线</td>
+            <td class="steps"><ol><li>不同方向与距离组合跳</li><li>统计落点误差分布与滑移距离</li></ol></td>
+            <td>落点在安全包络内；侧翻率低于规格；足端打滑可自纠正</td>
+          </tr>
+          <tr>
+            <td class="tcid">JUMP-003</td><td class="pri p2">P2</td>
+            <td>连续弹跳（combo）与热/力矩预算</td>
+            <td>热成像；日志记录降额</td>
+            <td class="steps"><ol><li>按营销演示脚本连续弹跳</li><li>监测驱动器温度与电池电流尖峰</li></ol></td>
+            <td>无过热关机；力矩与电压跌落在设计预算内；软件限幅生效</td>
+          </tr>
+          <tr>
+            <td class="tcid">JUMP-004</td><td class="pri p2">P2</td>
+            <td>非理想地面：软垫、地毯、轻微湿滑</td>
+            <td>摩擦系数标定板</td>
+            <td class="steps"><ol><li>在各表面重复 JUMP-001 子集</li><li>对比成功率与恢复时间</li></ol></td>
+            <td>若不支持某类地面，APP/语音有明确风险提示；支持则满足最低成功率</td>
+          </tr>
+          <tr>
+            <td class="tcid">JUMP-005</td><td class="pri p0">P0</td>
+            <td>着陆失败保护：倾倒、单足未触地检测</td>
+            <td>护垫；急停就绪</td>
+            <td class="steps"><ol><li>人为制造欠伸、偏航着陆场景</li><li>观察是否快速卸力/趴下/关节软限位</li></ol></td>
+            <td>无长时间反关节大扭矩；用户与旁观者安全风险可控</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 动作表演 -->
+    <section id="sec-trick">
+      <h2>专项 · 预设动作与表演序列</h2>
+      <p style="color:var(--muted);font-size:0.9rem;margin:-0.5rem 0 1rem;">覆盖官方动作库、节日/营销成套动作、用户自定义关键帧（如有）。建议维护<strong>黄金参考轨迹</strong>与容差带，便于回归比对。</p>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">ACTN-001</td><td class="pri p1">P1</td>
+            <td>官方动作库全量遍历与首末姿态一致性</td>
+            <td>最新固件与动作资源包版本锁定</td>
+            <td class="steps"><ol><li>按列表逐条触发（APP/语音/脚本）</li><li>记录完成时间、中途失败码</li><li>每条动作前后关节角与IMU姿态对比黄金样</li></ol></td>
+            <td>成功率≥规格；终态符合设计（趴下/站立）；无未定义状态残留</td>
+          </tr>
+          <tr>
+            <td class="tcid">ACTN-002</td><td class="pri p1">P1</td>
+            <td>高难度动作：倒立、拜年、打滚、握手（按产品定义）</td>
+            <td>护垫；人员与家具净空满足安全距离</td>
+            <td class="steps"><ol><li>每动作重复 M 次统计</li><li>监测奇异位形附近振动与噪声</li></ol></td>
+            <td>成功率与说明书一致；异常时优雅退出到安全姿态</td>
+          </tr>
+          <tr>
+            <td class="tcid">ACTN-003</td><td class="pri p2">P2</td>
+            <td>串场与转场：动作 A→B 无间歇/短间歇</td>
+            <td>脚本编排</td>
+            <td class="steps"><ol><li>设计易冲突的动作对（高速腿展→突然趴下等）</li><li>快速连播与随机顺序播放</li></ol></td>
+            <td>轨迹规划无突变冲击；状态机无死锁；急停随时可打断</td>
+          </tr>
+          <tr>
+            <td class="tcid">ACTN-004</td><td class="pri p2">P2</td>
+            <td>用户自定义动作导入与边界校验</td>
+            <td>恶意/超大文件样本</td>
+            <td class="steps"><ol><li>导入超限关节角、超速率关键帧</li><li>断网导入与校验失败路径</li></ol></td>
+            <td>拒绝非法轨迹并提示；不崩溃；不执行危险指令</td>
+          </tr>
+          <tr>
+            <td class="tcid">ACTN-005</td><td class="pri p2">P2</td>
+            <td>低电量、高温限功率下动作降级</td>
+            <td>可调电源与温箱</td>
+            <td class="steps"><ol><li>在限功率策略触发后播放高动态动作</li></ol></td>
+            <td>自动替换为简化版或拒绝执行并说明原因；无半截危险姿态</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 安全 -->
+    <section id="sec-safety">
+      <h2>7. 安全、人机交互与容错</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">SAFE-001</td><td class="pri p0">P0</td>
+            <td>急停硬件与软件路径</td>
+            <td>急停按钮/无线急停（如有）</td>
+            <td class="steps"><ol><li>各运动状态下触发急停</li><li>测量从指令到力矩切断延迟</li></ol></td>
+            <td>满足安全时序；无反向冲击；状态可读</td>
+          </tr>
+          <tr>
+            <td class="tcid">SAFE-002</td><td class="pri p0">P0</td>
+            <td>夹手、剪切点与可接触温度</td>
+            <td>风险分析清单</td>
+            <td class="steps"><ol><li>按标准探测可触及运动副</li><li>满载运行至热稳态测外壳温升</li></ol></td>
+            <td>防护或警示满足目标市场法规；表面温升不烫伤</td>
+          </tr>
+          <tr>
+            <td class="tcid">SAFE-003</td><td class="pri p1">P1</td>
+            <td>失联、遥控中断、APP 崩溃</td>
+            <td>可控射频屏蔽或断网</td>
+            <td class="steps"><ol><li>运动中切断链路</li><li>观察默认安全行为</li></ol></td>
+            <td>进入缓停/趴下；可本地恢复；无失控狂奔</td>
+          </tr>
+          <tr>
+            <td class="tcid">SAFE-004</td><td class="pri p1">P1</td>
+            <td>儿童/误触场景（语音、触摸传感器如有）</td>
+            <td>模拟误指令词与误触</td>
+            <td class="steps"><ol><li>播放相近音、噪声环境</li><li>连续误触边界</li></ol></td>
+            <td>误触发率可接受；有确认或权限门槛（如设计）</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 通信 -->
+    <section id="sec-comm">
+      <h2>8. 有线/无线通信与中间件</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">COM-001</td><td class="pri p1">P1</td>
+            <td>Wi‑Fi/BLE 连接与重连风暴</td>
+            <td>可切换AP；抓包工具</td>
+            <td class="steps"><ol><li>弱信号边缘漫游</li><li>频繁开关AP</li></ol></td>
+            <td>自动重连；无固件崩溃；会话可恢复或优雅降级</td>
+          </tr>
+          <tr>
+            <td class="tcid">COM-002</td><td class="pri p1">P1</td>
+            <td>USB/串口调试与量产烧录</td>
+            <td>工位治具</td>
+            <td class="steps"><ol><li>连续插拔与不同线材</li><li>批量烧录脚本压测</li></ol></td>
+            <td>驱动稳定；良率达标；无brick</td>
+          </tr>
+          <tr>
+            <td class="tcid">COM-003</td><td class="pri p2">P2</td>
+            <td>ROS2/DDS 或私有 RPC 压力测试</td>
+            <td>双机或仿真</td>
+            <td class="steps"><ol><li>高频话题与大数据包</li><li>丢包与延迟统计</li></ol></td>
+            <td>QoS 满足实时控制分支需求；无内存泄漏</td>
+          </tr>
+          <tr>
+            <td class="tcid">COM-004</td><td class="pri p2">P2</td>
+            <td>安全连接：TLS、设备证书、配对</td>
+            <td>测试PKI</td>
+            <td class="steps"><ol><li>证书过期、错误链、中间人模拟</li></ol></td>
+            <td>拒绝非法连接；审计日志可追溯</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 上位机 -->
+    <section id="sec-app">
+      <h2>9. 上位机、移动端与开发者 SDK</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">APP-001</td><td class="pri p1">P1</td>
+            <td>账户、绑定与权限（家长模式如有）</td>
+            <td>测试账号矩阵</td>
+            <td class="steps"><ol><li>新绑、解绑、多设备</li><li>权限边界（儿童账户）</li></ol></td>
+            <td>无越权控制；解绑后远端不可控</td>
+          </tr>
+          <tr>
+            <td class="tcid">APP-002</td><td class="pri p1">P1</td>
+            <td>摇杆/路径编辑/动作库</td>
+            <td>多平台客户端</td>
+            <td class="steps"><ol><li>边界输入、快速连点、离线编辑</li></ol></td>
+            <td>无崩溃；指令与机端状态一致；冲突有提示</td>
+          </tr>
+          <tr>
+            <td class="tcid">APP-003</td><td class="pri p2">P2</td>
+            <td>日志上传、远程诊断与用户隐私</td>
+            <td>合规审查清单</td>
+            <td class="steps"><ol><li>触发上传；检查脱敏字段</li><li>用户撤销同意</li></ol></td>
+            <td>敏感信息不落盘明文；撤销后停止采集</td>
+          </tr>
+          <tr>
+            <td class="tcid">APP-004</td><td class="pri p2">P2</td>
+            <td>SDK 示例编译与 ABI 兼容</td>
+            <td>CI 矩阵：OS/编译器版本</td>
+            <td class="steps"><ol><li>按文档从零集成</li><li>跨小版本升级</li></ol></td>
+            <td>文档与头文件一致；无静默行为变更</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 环境 -->
+    <section id="sec-env">
+      <h2>10. 环境、EMC 与可靠性</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">ENV-001</td><td class="pri p1">P1</td>
+            <td>工作温湿度范围</td>
+            <td>步入式温箱</td>
+            <td class="steps"><ol><li>低温启动与高温满载</li><li>结露循环（如适用）</li></ol></td>
+            <td>功能与续航在规格内；无凝露短路</td>
+          </tr>
+          <tr>
+            <td class="tcid">ENV-002</td><td class="pri p1">P1</td>
+            <td>静电放电 ESD（接触/空气）</td>
+            <td>EMC 实验室</td>
+            <td class="steps"><ol><li>对壳体、接口、缝隙打点</li><li>运动中与静止态</li></ol></td>
+            <td>不死机或自恢复；无永久损伤；满足等级要求</td>
+          </tr>
+          <tr>
+            <td class="tcid">ENV-003</td><td class="pri p2">P2</td>
+            <td>随机振动与运输包装</td>
+            <td>振动台</td>
+            <td class="steps"><ol><li>ISTA 或企标谱</li><li>拆箱全功能复测</li></ol></td>
+            <td>包装防护合格；样机一次通过率≥目标</td>
+          </tr>
+          <tr>
+            <td class="tcid">ENV-004</td><td class="pri p2">P2</td>
+            <td>盐雾/汗液（如亲肤材质或户外宣称）</td>
+            <td>盐雾箱</td>
+            <td class="steps"><ol><li>规定周期暴露</li><li>关键电气与涂层检查</li></ol></td>
+            <td>腐蚀在允许范围；阻抗与绝缘满足安规</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 寿命与耐久 -->
+    <section id="sec-life">
+      <h2>专项 · 寿命与耐久试验</h2>
+      <p style="color:var(--muted);font-size:0.9rem;margin:-0.5rem 0 1rem;">将<strong>等效里程</strong>或<strong>等效循环</strong>写入需求；加速模型（温度、负载、频率）需经工程认可并保留原始数据。</p>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">LIFE-001</td><td class="pri p1">P1</td>
+            <td>关节与减速器寿命跑合（加速循环）</td>
+            <td>耐久台架；油雾/粉尘环境按企标</td>
+            <td class="steps"><ol><li>按负载谱往复全行程或典型步态压缩循环</li><li>每阶段测齿隙、噪声、温升</li><li>至规定循环或失效止</li></ol></td>
+            <td>关键性能衰减曲线在允限内；无批量性磨损失效模式</td>
+          </tr>
+          <tr>
+            <td class="tcid">LIFE-002</td><td class="pri p1">P1</td>
+            <td>足端、脚垫耐磨与更换周期验证</td>
+            <td>磨耗试验机或实地跑圈</td>
+            <td class="steps"><ol><li>对标称地面累积滑动/转向里程</li><li>测量厚度损失与摩擦系数变化</li></ol></td>
+            <td>磨损可预测；未露金属硬物划伤地面；说明书更换周期合理</td>
+          </tr>
+          <tr>
+            <td class="tcid">LIFE-003</td><td class="pri p1">P1</td>
+            <td>电池循环寿命（深充深放 / 浅充浅放双场景）</td>
+            <td>电池分容柜；温控</td>
+            <td class="steps"><ol><li>按企标或 IEC 61960 类似流程循环</li><li>定期测容量保持率与内阻</li></ol></td>
+            <td>达到宣称循环次数后容量≥下限；无鼓包漏液</td>
+          </tr>
+          <tr>
+            <td class="tcid">LIFE-004</td><td class="pri p2">P2</td>
+            <td>连接器、充电口插拔寿命</td>
+            <td>机械臂或人工治具规定力度角</td>
+            <td class="steps"><ol><li>至额定插拔次数</li><li>每区间做充电与数据传输验证</li></ol></td>
+            <td>接触电阻与瞬断在规格内；外壳无开裂</td>
+          </tr>
+          <tr>
+            <td class="tcid">LIFE-005</td><td class="pri p2">P2</td>
+            <td>开关、按键、急停、拨码（如有）机械寿命</td>
+            <td>按键寿命机</td>
+            <td class="steps"><ol><li>额定操作力与频次下压测</li><li>抽样剖切检查弹片/触点</li></ol></td>
+            <td>功能与手感合格；无粘连失效</td>
+          </tr>
+          <tr>
+            <td class="tcid">LIFE-006</td><td class="pri p2">P2</td>
+            <td>屏幕/灯罩/亲肤涂层耐磨与 UV（如有）</td>
+            <td>Taber 或钢丝绒；紫外箱</td>
+            <td class="steps"><ol><li>规定转数或照射剂量</li><li>测透光、色差、硬度</li></ol></td>
+            <td>外观与功能满足上市标准；无有害碎屑</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 可靠性强化 -->
+    <section id="sec-reliability">
+      <h2>专项 · 可靠性强化与指标验证</h2>
+      <p style="color:var(--muted);font-size:0.9rem;margin:-0.5rem 0 1rem;">与第10章环境试验互补：本章侧重<strong>缺陷激发</strong>、<strong>统计度量</strong>与<strong>运行剖面</strong>。HALT/HASS 需定义破坏极限与工作极限，避免与安规试验混淆。</p>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">REL-001</td><td class="pri p1">P1</td>
+            <td>加速寿命 HALT：步进热应力 + 振动综合</td>
+            <td>HALT 箱；样机为非量产金机需标注</td>
+            <td class="steps"><ol><li>步进低温/高温至失效或极限</li><li>叠加随机振动谱至失效或极限</li><li>根因分析与设计加固闭环</li></ol></td>
+            <td>识别薄弱件与失效机理；改进后极限提升可量化</td>
+          </tr>
+          <tr>
+            <td class="tcid">REL-002</td><td class="pri p1">P1</td>
+            <td>高加速应力筛选 HASS（量产抽样）</td>
+            <td>验证后的筛选剖面已签批</td>
+            <td class="steps"><ol><li>对批量抽样执行缩短版温振筛选</li><li>前后 EOL 对比与良率监控</li></ol></td>
+            <td>检出早期失效而不损伤好产品；误判率在控制限内</td>
+          </tr>
+          <tr>
+            <td class="tcid">REL-003</td><td class="pri p2">P2</td>
+            <td>长时间 Soak：满载运动 + 边缘工况混合</td>
+            <td>≥72h 或企标时长；日志与黑匣子</td>
+            <td class="steps"><ol><li>循环步态、跳跃子集、动作库、通信压测</li><li>每小时抽检核心 KPI</li></ol></td>
+            <td>无性能悬崖式劣化；无内存泄漏；无静默复位</td>
+          </tr>
+          <tr>
+            <td class="tcid">REL-004</td><td class="pri p2">P2</td>
+            <td>故障注入与降级策略矩阵（传感器/执行器/通信）</td>
+            <td>可编程故障注入工具或飞线</td>
+            <td class="steps"><ol><li>矩阵覆盖单点与组合故障</li><li>验证检测时延、告警、安全停机路径</li></ol></td>
+            <td>无不可达危险状态；FMEA 中高风险项均有关闭证据</td>
+          </tr>
+          <tr>
+            <td class="tcid">REL-005</td><td class="pri p2">P2</td>
+            <td>现场可更换单元（FRU）互换与批次一致性</td>
+            <td>多批次物料</td>
+            <td class="steps"><ol><li>混装不同批次腿模组/电池包</li><li>全功能与标定回归</li></ol></td>
+            <td>无兼容性问题；参数自适配或工具链覆盖</td>
+          </tr>
+          <tr>
+            <td class="tcid">REL-006</td><td class="pri p3">P3</td>
+            <td>MTBF / 失效率估计（实验室加速 + 现场返修数据）</td>
+            <td>可靠性模型与置信区间方法约定</td>
+            <td class="steps"><ol><li>汇总加速因子与现场数据</li><li>给出点估计与区间并评审</li></ol></td>
+            <td>满足产品目标或路线图；关键假设文件化</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 制造 -->
+    <section id="sec-mfg">
+      <h2>11. 制造、品质与售后可测性</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">MFG-001</td><td class="pri p1">P1</td>
+            <td>产线 EOL 自动化测试站</td>
+            <td>MES 与治具版本锁定</td>
+            <td class="steps"><ol><li>黄金样机比对</li><li>故意注入不良件验证检出率</li></ol></td>
+            <td>误判率/漏判率达标；节拍满足产能</td>
+          </tr>
+          <tr>
+            <td class="tcid">MFG-002</td><td class="pri p1">P1</td>
+            <td>序列号、认证信息与防窜货</td>
+            <td>后端数据库</td>
+            <td class="steps"><ol><li>扫码全流程追溯</li><li>重复号、非法号校验</li></ol></td>
+            <td>一物一码；非法不可激活</td>
+          </tr>
+          <tr>
+            <td class="tcid">MFG-003</td><td class="pri p2">P2</td>
+            <td>可维修性：模块化更换与校准</td>
+            <td>维修手册</td>
+            <td class="steps"><ol><li>更换单腿/单关节后快速标定</li><li>记录工时与工具</li></ol></td>
+            <td>满足服务 SLA；校准流程可脚本化</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 合规 -->
+    <section id="sec-compliance">
+      <h2>12. 合规、隐私与交付文档</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>用例ID</th><th>优先级</th><th>用例名称</th><th>前置条件</th><th>测试步骤</th><th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="tcid">REG-001</td><td class="pri p0">P0</td>
+            <td>目标市场认证预检（CE/FCC/SRRC 等）</td>
+            <td>认证机构检查表</td>
+            <td class="steps"><ol><li>按适用指令核对技术文档</li><li>预扫与正式测试（外协）</li></ol></td>
+            <td>无阻断项；证书覆盖销售区域</td>
+          </tr>
+          <tr>
+            <td class="tcid">REG-002</td><td class="pri p1">P1</td>
+            <td>激光/LED 人眼安全（如有）</td>
+            <td>辐射计</td>
+            <td class="steps"><ol><li>最大占空比下测量</li></ol></td>
+            <td>等级标识与用户说明一致</td>
+          </tr>
+          <tr>
+            <td class="tcid">REG-003</td><td class="pri p2">P2</td>
+            <td>隐私政策与数据跨境（如连云）</td>
+            <td>法务评审版本</td>
+            <td class="steps"><ol><li>走查数据采集最小化</li><li>导出与删除请求</li></ol></td>
+            <td>产品与政策一致；可审计</td>
+          </tr>
+          <tr>
+            <td class="tcid">REG-004</td><td class="pri p2">P2</td>
+            <td>用户文档：警告、维护、回收</td>
+            <td>发布候选说明书</td>
+            <td class="steps"><ol><li>技术写作走查</li><li>与实机行为对照</li></ol></td>
+            <td>危险提示完整；无过时截图与错误参数</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>附录：回归与抽样建议（可裁剪）</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>场景</th><th>建议覆盖</th><th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>每日构建</td>
+            <td>EMB-001、MOT-001、SAFE-001、COM-001 子集</td>
+            <td>自动化脚本 + 一台样机烟测</td>
+          </tr>
+          <tr>
+            <td>版本候选 RC</td>
+            <td>全部 P0/P1 + 20% P2 抽样</td>
+            <td>冻结硬件与配置数据库</td>
+          </tr>
+          <tr>
+            <td>硬件改版</td>
+            <td>机械/电气/热相关章节全量；SHOCK / LIFE 相关子集</td>
+            <td>对比变更影响分析（FMEA）</td>
+          </tr>
+          <tr>
+            <td>大版本运动/动作</td>
+            <td>JUMP-001、ACTN-001、MOT-001 及关联安全用例</td>
+            <td>冻结动作资源包与控制器版本对</td>
+          </tr>
+          <tr>
+            <td>量产例行</td>
+            <td>MFG-001 + 关键安全抽检</td>
+            <td>SPC 监控关键参数</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    本文档为通用测试用例模板，具体阈值、治具与法规条目请以项目《测试计划》《需求基线》及认证清单为准。可直接浏览器打印为 PDF。
+  </footer>
+</body>
+</html>

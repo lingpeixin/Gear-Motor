@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<!--
+  【本页做什么】公差尺寸链：录入各组成环尺寸与上下偏差，用极值法算封闭环，并示意尺寸链/公差带。
+
+  【怎么读代码】
+  · 上方 <style>：页面配色、卡片、表格、按钮等外观。
+  · 中间 HTML：页面上的标题、说明、表格、示意图（含内联 SVG）。
+  · 底部 <script>：读表格行 → 计算 L0/ES0/EI0/公差 T0 → 把结果写回页面；可能含本地示例与错误提示。
+
+  【与项目根目录 index.html 的关系】无共用文件；单独打开本文件夹里的 index.html 即可使用。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>公差尺寸链</title>
+  <style>
+    :root {
+      --blue: #1565c0;
+      --blue-soft: #1976d2;
+      --border: #e0e6ed;
+      --bg-page: #eef2f7;
+      --bg-card: #fff;
+      --text: #263238;
+      --muted: #607d8b;
+      --btn: #e3f2fd;
+      --btn-hover: #bbdefb;
+      --radius: 10px;
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+      --danger: #c62828;
+      --ok: #2e7d32;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      background: var(--bg-page);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+      line-height: 1.55;
+    }
+
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--blue);
+      margin-bottom: 6px;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .card__hd {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      color: var(--blue);
+      font-size: 15px;
+    }
+
+    .card__bd { padding: 16px 18px 18px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 14px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--blue-soft);
+      background: var(--btn);
+      color: var(--blue);
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--btn-hover); }
+
+    button.secondary {
+      border-color: var(--border);
+      background: #fff;
+      color: var(--text);
+    }
+
+    button.secondary:hover { background: #f5f7fa; }
+
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      flex: 1 1 200px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      background: #f4f7fb;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      min-width: 0;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--blue-soft);
+      box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.15);
+    }
+
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .row-del {
+      width: 44px;
+      text-align: center;
+    }
+
+    .row-del button {
+      padding: 4px 8px;
+      font-size: 12px;
+      border-color: #ffcdd2;
+      background: #ffebee;
+      color: var(--danger);
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .kv {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .kv label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .kv .val {
+      font-size: 18px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .kv .val.good { color: var(--ok); }
+    .kv .val.warn { color: var(--danger); }
+
+    .formula {
+      margin-top: 12px;
+      padding: 12px;
+      background: #fff8e1;
+      border: 1px solid #ffe082;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #5d4037;
+    }
+
+    .formula code {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    }
+
+    .chain-help {
+      font-size: 14px;
+      color: var(--text);
+      margin-bottom: 16px;
+      padding: 14px 16px;
+      background: #f4f7fb;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .chain-help h2 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--blue);
+      margin: 0 0 10px;
+    }
+
+    .chain-help dl {
+      margin: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .chain-help dt {
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .chain-help dd {
+      margin: 4px 0 0;
+      padding: 0 0 0 1em;
+      color: var(--muted);
+      border-left: 3px solid var(--btn-hover);
+    }
+
+    .chain-help .when {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .chain-help .when p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .chain-help .when strong {
+      color: var(--text);
+    }
+
+    .chain-fig {
+      margin-bottom: 18px;
+      padding: 12px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .chain-fig__cap {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .chain-fig svg {
+      display: block;
+      width: 100%;
+      max-width: 920px;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    .chain-live {
+      margin-top: 18px;
+      padding: 12px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    .chain-live__title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--blue);
+      margin-bottom: 6px;
+    }
+
+    .chain-live__note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .chain-live svg {
+      display: block;
+      min-width: 520px;
+    }
+
+    .chain-live-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 22px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .chain-live-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 10px;
+      border-radius: 2px;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>公差尺寸链</h1>
+    <p class="sub">按增环 / 减环输入各组成环的基本尺寸与上下偏差，采用极值法计算封闭环（与常见教材公式一致）。</p>
+
+    <div class="card">
+      <div class="card__hd">组成环</div>
+      <div class="card__bd">
+        <section class="chain-help" aria-label="组成环与增环减环说明">
+          <h2>名词说明</h2>
+          <dl>
+            <dt>组成环</dt>
+            <dd>尺寸链里除<strong>封闭环</strong>以外，由图样直接标注或由加工、测量得到的各环尺寸。它们按几何关系首尾相接，共同决定装配或加工完成后「自然形成」的那一环。</dd>
+            <dt>增环</dt>
+            <dd>该环尺寸增大时，<strong>封闭环</strong>尺寸<strong>随之同向增大</strong>的组成环（在尺寸链方程中位于使封闭环增大的一侧，通常记为正项）。</dd>
+            <dt>减环</dt>
+            <dd>该环尺寸增大时，<strong>封闭环</strong>尺寸<strong>反而减小</strong>的组成环（在尺寸链方程中位于使封闭环减小的一侧，通常记为负项）。</dd>
+          </dl>
+          <div class="when">
+            <p><strong>什么时候建议做这项计算？</strong></p>
+            <p style="margin-top:8px">
+              在<strong>装配间隙/过盈</strong>、<strong>多级台阶轴或孔系长度累加</strong>、<strong>保证台肩或轴向定位</strong>等场合，需要判断各零件公差叠加后，封闭环是否仍满足功能上下限。设计阶段分配公差、工艺与装配阶段用<strong>极值法</strong>校核最不利组合时，使用最为普遍。
+            </p>
+          </div>
+        </section>
+
+        <div class="chain-fig">
+          <p class="chain-fig__cap"><strong>示意图（与常见教材一致）</strong>：阶梯轴总长为 <em>L₁</em>；轴向各段为 <em>L₂</em>、<em>L₃</em>、<em>L₄</em>，装配或加工后形成的台肩/间隙尺寸为封闭环 <em>L<sub>Σ</sub></em>。几何关系：<em>L₁ = L₂ + L₃ + L<sub>Σ</sub> + L₄</em>，即 <em>L<sub>Σ</sub> = L₁ − L₂ − L₃ − L₄</em>。相对 <em>L<sub>Σ</sub></em> 而言，<strong>L₁ 为增环</strong>，<strong>L₂、L₃、L₄ 为减环</strong>。</p>
+          <svg viewBox="0 0 880 378" role="img" aria-label="阶梯轴与线性尺寸链示意图：L1 为总长，L2 L3 LΣ L4 为分段，下方为简化尺寸线图">
+            <defs>
+              <marker id="arrM" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 z" fill="#c6286b" />
+              </marker>
+              <marker id="arrB" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 z" fill="#1565c0" />
+              </marker>
+            </defs>
+
+            <!-- 阶梯轴示意（上） -->
+            <text x="440" y="22" text-anchor="middle" fill="#607d8b" font-size="13" font-weight="600">零件示意</text>
+            <line x1="72" y1="118" x2="808" y2="118" stroke="#e53935" stroke-width="1" stroke-dasharray="65" />
+            <!-- 轴轮廓：左至右 L2 | L3 | LΣ | L4 -->
+            <path fill="#eceff1" stroke="#455a64" stroke-width="1.2"
+              d="M 72 118 L 72 82 L 302 82 L 302 98 L 442 98 L 442 88 L 492 88 L 492 104 L 808 104 L 808 118 Z" />
+            <line x1="72" y1="82" x2="808" y2="104" stroke="none" />
+
+            <!-- 上排分段尺寸线（品红），标签在各自区间上方，错开垂直位置避免挤在一起 -->
+            <g fill="none" stroke="#c2185b" stroke-width="1.2">
+              <line x1="72" y1="56" x2="302" y2="56" marker-start="url(#arrM)" marker-end="url(#arrM)" />
+              <line x1="302" y1="64" x2="442" y2="64" marker-start="url(#arrM)" marker-end="url(#arrM)" />
+              <line x1="442" y1="48" x2="492" y2="48" marker-start="url(#arrM)" marker-end="url(#arrM)" />
+              <line x1="492" y1="56" x2="808" y2="56" marker-start="url(#arrM)" marker-end="url(#arrM)" />
+            </g>
+            <g fill="#ad1457" font-size="15" font-style="italic" font-family="Times New Roman, Georgia, serif">
+              <text x="187" y="40" text-anchor="middle">L₂</text>
+              <text x="372" y="52" text-anchor="middle">L₃</text>
+              <text x="467" y="34" text-anchor="middle">
+                L<tspan baseline-shift="sub" font-size="11">Σ</tspan>
+              </text>
+              <text x="650" y="40" text-anchor="middle">L₄</text>
+            </g>
+            <!-- 引出线：短竖线，避免与文字重叠 -->
+            <g stroke="#b0bec5" stroke-width="1" stroke-dasharray="4 3">
+              <line x1="72" y1="82" x2="72" y2="56" />
+              <line x1="302" y1="82" x2="302" y2="64" />
+              <line x1="442" y1="98" x2="442" y2="48" />
+              <line x1="492" y1="88" x2="492" y2="56" />
+              <line x1="808" y1="104" x2="808" y2="56" />
+            </g>
+
+            <!-- 总长 L1（在轴下方） -->
+            <g fill="none" stroke="#c2185b" stroke-width="1.2">
+              <line x1="72" y1="168" x2="808" y2="168" marker-start="url(#arrM)" marker-end="url(#arrM)" />
+            </g>
+            <g stroke="#b0bec5" stroke-width="1" stroke-dasharray="4 3">
+              <line x1="72" y1="118" x2="72" y2="168" />
+              <line x1="808" y1="118" x2="808" y2="168" />
+            </g>
+            <text x="440" y="194" text-anchor="middle" fill="#ad1457" font-size="16" font-style="italic" font-family="Times New Roman, Georgia, serif">L₁</text>
+
+            <!-- 简化尺寸链（下，蓝色） -->
+            <text x="440" y="228" text-anchor="middle" fill="#607d8b" font-size="13" font-weight="600">组成环尺寸链（简化）</text>
+            <g fill="none" stroke="#1565c0" stroke-width="1.4">
+              <line x1="72" y1="318" x2="808" y2="318" marker-start="url(#arrB)" marker-end="url(#arrB)" />
+              <line x1="72" y1="268" x2="302" y2="268" marker-start="url(#arrB)" marker-end="url(#arrB)" />
+              <line x1="302" y1="276" x2="442" y2="276" marker-start="url(#arrB)" marker-end="url(#arrB)" />
+              <line x1="442" y1="260" x2="492" y2="260" marker-start="url(#arrB)" marker-end="url(#arrB)" />
+              <line x1="492" y1="268" x2="808" y2="268" marker-start="url(#arrB)" marker-end="url(#arrB)" />
+            </g>
+            <g fill="#0d47a1" font-size="15" font-style="italic" font-family="Times New Roman, Georgia, serif">
+              <text x="440" y="348" text-anchor="middle">L₁</text>
+              <text x="187" y="252" text-anchor="middle">L₂</text>
+              <text x="372" y="264" text-anchor="middle">L₃</text>
+              <text x="467" y="246" text-anchor="middle">
+                L<tspan baseline-shift="sub" font-size="11">Σ</tspan>
+              </text>
+              <text x="650" y="252" text-anchor="middle">L₄</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="toolbar">
+          <button type="button" id="btnAdd">添加一行</button>
+          <button type="button" id="btnSample" class="secondary">载入示例</button>
+          <button type="button" id="btnClear" class="secondary">清空</button>
+          <span class="hint">偏差可为小数；对称公差可填「上偏差 = +IT/2、下偏差 = −IT/2」。</span>
+        </div>
+        <div class="table-scroll">
+          <table id="tbl">
+            <thead>
+              <tr>
+                <th style="width:36px">#</th>
+                <th style="min-width:100px">名称</th>
+                <th style="min-width:90px">类型</th>
+                <th style="min-width:100px">基本尺寸 L</th>
+                <th style="min-width:100px">上偏差 ES</th>
+                <th style="min-width:100px">下偏差 EI</th>
+                <th class="row-del">删除</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="chain-live" id="chainLiveBox">
+          <div class="chain-live__title">当前输入 · 组成环尺寸链（实时）</div>
+          <p class="chain-live__note" id="chainLiveNote">
+            按表格自上而下顺序，沿水平方向首尾相接：<strong>增环</strong>名义尺寸向右累加，<strong>减环</strong>向左；彩色带为各环由 <strong>ES、EI</strong> 确定的极限长度区间（与基本尺寸 L同一比例尺）。封闭环计算仍用下方极值法汇总。
+          </p>
+          <svg id="chainLiveSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="与输入同步的组成环尺寸链"></svg>
+          <div class="chain-live-legend" id="chainLiveLegend">
+            <span><i class="swatch" style="background:rgba(25,118,210,0.22)"></i>公差带（L+EI ～ L+ES）</span>
+            <span><i class="swatch" style="background:#1565c0;height:3px;border:none"></i>基本尺寸 L（名义长度）</span>
+            <span>增环 → / 减环 ←</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__hd">封闭环（极值法）</div>
+      <div class="card__bd">
+        <div id="err" class="hint" style="color:var(--danger);margin-bottom:10px;display:none"></div>
+        <div class="results" id="results">
+          <div class="kv"><label>基本尺寸 L₀</label><div class="val" id="outL0">—</div></div>
+          <div class="kv"><label>上偏差 ES₀</label><div class="val" id="outES0">—</div></div>
+          <div class="kv"><label>下偏差 EI₀</label><div class="val" id="outEI0">—</div></div>
+          <div class="kv"><label>最大极限尺寸</label><div class="val good" id="outMax">—</div></div>
+          <div class="kv"><label>最小极限尺寸</label><div class="val" id="outMin">—</div></div>
+          <div class="kv"><label>公差 T₀</label><div class="val" id="outT0">—</div></div>
+        </div>
+        <div class="formula">
+          <strong>公式（极值法）</strong><br>
+          L₀ = Σ L<sub>增</sub> − Σ L<sub>减</sub><br>
+          ES₀ = Σ ES<sub>增</sub> − Σ EI<sub>减</sub>，&nbsp;
+          EI₀ = Σ EI<sub>增</sub> − Σ ES<sub>减</sub><br>
+          T₀ = ES₀ − EI₀
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tbody = document.getElementById('tbody');
+      const errEl = document.getElementById('err');
+      const chainLiveSvg = document.getElementById('chainLiveSvg');
+      const chainLiveNote = document.getElementById('chainLiveNote');
+
+      function fmt(n) {
+        if (!Number.isFinite(n)) return '—';
+        const s = n.toFixed(4).replace(/\.?0+$/, '');
+        return s === '-0' ? '0' : s;
+      }
+
+      function parseNum(el) {
+        const v = String(el.value).trim().replace(/,/g, '');
+        if (v === '') return NaN;
+        return Number(v);
+      }
+
+      function escSvg(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function readRows() {
+        const rows = [];
+        Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function (tr, i) {
+          const nameEl = tr.querySelector('.name');
+          const nm = nameEl ? nameEl.value.trim() : '';
+          rows.push({
+            name: nm || ('环' + (i + 1)),
+            kind: tr.querySelector('.kind').value,
+            L: parseNum(tr.querySelector('.L')),
+            ES: parseNum(tr.querySelector('.ES')),
+            EI: parseNum(tr.querySelector('.EI'))
+          });
+        });
+        return rows;
+      }
+
+      function renderLiveChain(rows) {
+        const NS = 'http://www.w3.org/2000/svg';
+        const padL = 24;
+        const yBand = 118;
+        const bandH = 16;
+        const yNom = yBand + bandH / 2;
+
+        while (chainLiveSvg.firstChild) chainLiveSvg.removeChild(chainLiveSvg.firstChild);
+
+        const defs = document.createElementNS(NS, 'defs');
+        defs.innerHTML =
+          '<marker id="lcArrInc" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">' +
+          '<path d="M0,0 L7,3.5 L0,7 z" fill="#1565c0" /></marker>' +
+          '<marker id="lcArrDec" markerWidth="7" markerHeight="7" refX="1" refY="3.5" orient="auto">' +
+          '<path d="M7,0 L0,3.5 L7,7 z" fill="#c62828" /></marker>';
+        chainLiveSvg.appendChild(defs);
+
+        const validRows = rows.filter(function (r) {
+          return Number.isFinite(r.L) && Number.isFinite(r.ES) && Number.isFinite(r.EI) && r.EI <= r.ES;
+        });
+        const skipped = rows.length - validRows.length;
+
+        if (rows.length === 0) {
+          chainLiveSvg.setAttribute('viewBox', '0 0 640 120');
+          const t = document.createElementNS(NS, 'text');
+          t.setAttribute('x', '320');
+          t.setAttribute('y', '64');
+          t.setAttribute('text-anchor', 'middle');
+          t.setAttribute('fill', '#90a4ae');
+          t.setAttribute('font-size', '14');
+          t.textContent = '请添加组成环并在表格中填写 L、ES、EI';
+          chainLiveSvg.appendChild(t);
+          chainLiveNote.textContent =
+            '按表格自上而下顺序绘制。增环名义向右、减环向左；色带为各环 L+EI～L+ES 区间。当前无数据行。';
+          return;
+        }
+
+        if (validRows.length === 0) {
+          chainLiveSvg.setAttribute('viewBox', '0 0 640 120');
+          const t = document.createElementNS(NS, 'text');
+          t.setAttribute('x', '320');
+          t.setAttribute('y', '64');
+          t.setAttribute('text-anchor', 'middle');
+          t.setAttribute('fill', '#c62828');
+          t.setAttribute('font-size', '14');
+          t.textContent = '请为各行补全基本尺寸 L、上偏差 ES、下偏差 EI（且 EI ≤ ES）';
+          chainLiveSvg.appendChild(t);
+          chainLiveNote.textContent =
+            '图中需完整数值才能按比例绘制公差带。' + (skipped > 0 ? ' 有 ' + skipped + ' 行未满足条件。' : '');
+          return;
+        }
+
+        const sumL = validRows.reduce(function (a, r) {
+          return a + Math.abs(r.L);
+        }, 0);
+        const spanTol = validRows.reduce(function (a, r) {
+          return a + Math.abs(r.ES - r.EI);
+        }, 0);
+        const innerTarget = 760;
+        const scale = sumL > 0 ? innerTarget / sumL : 1;
+        const extraTol = spanTol * scale;
+        let x = padL + extraTol * 0.5;
+        const chainOrigin = x;
+        let minX = x;
+        let maxX = x;
+        let labelIdx = 0;
+
+        validRows.forEach(function (r) {
+          const inc = r.kind === 'inc';
+          const L = r.L;
+          const lo = L + r.EI;
+          const hi = L + r.ES;
+          const wN = L * scale;
+          const wLo = lo * scale;
+          const wHi = hi * scale;
+
+          let n0, n1, b0, b1;
+          if (inc) {
+            n0 = x;
+            n1 = x + wN;
+            b0 = x + wLo;
+            b1 = x + wHi;
+            x = n1;
+          } else {
+            n1 = x;
+            n0 = x - wN;
+            b1 = x - wLo;
+            b0 = x - wHi;
+            x = n0;
+          }
+
+          minX = Math.min(minX, n0, n1, b0, b1);
+          maxX = Math.max(maxX, n0, n1, b0, b1);
+
+          const g = document.createElementNS(NS, 'g');
+
+          const band = document.createElementNS(NS, 'rect');
+          band.setAttribute('x', String(Math.min(b0, b1)));
+          band.setAttribute('y', String(yBand));
+          band.setAttribute('width', String(Math.abs(b1 - b0)));
+          band.setAttribute('height', String(bandH));
+          band.setAttribute('fill', inc ? 'rgba(25,118,210,0.22)' : 'rgba(198,40,40,0.18)');
+          band.setAttribute('stroke', inc ? 'rgba(21,101,192,0.45)' : 'rgba(183,28,28,0.45)');
+          band.setAttribute('stroke-width', '1');
+          g.appendChild(band);
+
+          const nom = document.createElementNS(NS, 'line');
+          if (inc) {
+            nom.setAttribute('x1', String(n0));
+            nom.setAttribute('x2', String(n1));
+          } else {
+            nom.setAttribute('x1', String(n1));
+            nom.setAttribute('x2', String(n0));
+          }
+          nom.setAttribute('y1', String(yNom));
+          nom.setAttribute('y2', String(yNom));
+          nom.setAttribute('stroke', inc ? '#1565c0' : '#c62828');
+          nom.setAttribute('stroke-width', '3');
+          nom.setAttribute('marker-end', inc ? 'url(#lcArrInc)' : 'url(#lcArrDec)');
+          g.appendChild(nom);
+
+          const cx = (n0 + n1) / 2;
+          const stagger = (labelIdx % 2) * 16;
+          labelIdx += 1;
+          const ty = yBand - 10 - stagger;
+
+          const title = document.createElementNS(NS, 'text');
+          title.setAttribute('x', String(cx));
+          title.setAttribute('y', String(ty - 28));
+          title.setAttribute('text-anchor', 'middle');
+          title.setAttribute('fill', inc ? '#0d47a1' : '#b71c1c');
+          title.setAttribute('font-size', '13');
+          title.setAttribute('font-weight', '600');
+          title.textContent = escSvg(r.name) + (inc ? ' · 增环' : ' · 减环');
+          g.appendChild(title);
+
+          const tL = document.createElementNS(NS, 'text');
+          tL.setAttribute('x', String(cx));
+          tL.setAttribute('y', String(ty - 10));
+          tL.setAttribute('text-anchor', 'middle');
+          tL.setAttribute('fill', '#37474f');
+          tL.setAttribute('font-size', '12');
+          tL.textContent =
+            'L=' + fmt(L) + '    ES=' + fmt(r.ES) + '    EI=' + fmt(r.EI);
+          g.appendChild(tL);
+
+          const tLim = document.createElementNS(NS, 'text');
+          tLim.setAttribute('x', String(cx));
+          tLim.setAttribute('y', String(ty + 6));
+          tLim.setAttribute('text-anchor', 'middle');
+          tLim.setAttribute('fill', '#78909c');
+          tLim.setAttribute('font-size', '11');
+          tLim.textContent =
+            '极限 ' + escSvg(fmt(lo)) + ' ～ ' + escSvg(fmt(hi)) + '（长度）';
+          g.appendChild(tLim);
+
+          chainLiveSvg.appendChild(g);
+        });
+
+        const dotR = 4;
+        const startDot = document.createElementNS(NS, 'circle');
+        startDot.setAttribute('cx', String(chainOrigin));
+        startDot.setAttribute('cy', String(yNom));
+        startDot.setAttribute('r', String(dotR));
+        startDot.setAttribute('fill', '#455a64');
+        chainLiveSvg.appendChild(startDot);
+
+        const endDot = document.createElementNS(NS, 'circle');
+        endDot.setAttribute('cx', String(x));
+        endDot.setAttribute('cy', String(yNom));
+        endDot.setAttribute('r', String(dotR));
+        endDot.setAttribute('fill', '#455a64');
+        chainLiveSvg.appendChild(endDot);
+
+        const capStart = document.createElementNS(NS, 'text');
+        capStart.setAttribute('x', String(chainOrigin));
+        capStart.setAttribute('y', String(yNom + 32));
+        capStart.setAttribute('text-anchor', 'middle');
+        capStart.setAttribute('fill', '#607d8b');
+        capStart.setAttribute('font-size', '11');
+        capStart.textContent = '链起点（名义）';
+        chainLiveSvg.appendChild(capStart);
+
+        const capEnd = document.createElementNS(NS, 'text');
+        capEnd.setAttribute('x', String(x));
+        capEnd.setAttribute('y', String(yNom + 32));
+        capEnd.setAttribute('text-anchor', 'middle');
+        capEnd.setAttribute('fill', '#607d8b');
+        capEnd.setAttribute('font-size', '11');
+        capEnd.textContent = '链终点（名义）';
+        chainLiveSvg.appendChild(capEnd);
+
+        const vbMargin = 28;
+        const geoW = maxX - minX;
+        const vbX = minX - vbMargin;
+        const vbW = Math.max(520, geoW + vbMargin * 2);
+        const vbH = 200;
+        chainLiveSvg.setAttribute(
+          'viewBox',
+          String(vbX) + ' 0 ' + String(vbW) + ' ' + String(vbH)
+        );
+
+        let note =
+          '按表格顺序绘制：粗线为基本尺寸 L；浅色带为各环极限长度区间 [L+EI, L+ES]（与 L 同一比例尺）。名义总长 Σ|L| 映射到约 ' +
+          innerTarget +
+          ' px。';
+        if (skipped > 0) note += ' 已跳过 ' + skipped + ' 行（未填全或 EI>ES）。';
+        chainLiveNote.textContent = note;
+      }
+
+      function addRow(data) {
+        const tr = document.createElement('tr');
+        const idx = tbody.children.length + 1;
+        tr.innerHTML = [
+          '<td class="num">' + idx + '</td>',
+          '<td><input type="text" class="name" placeholder="如 A1"></td>',
+          '<td><select class="kind"><option value="inc">增环</option><option value="dec">减环</option></select></td>',
+          '<td><input type="number" class="L" step="any" placeholder="0"></td>',
+          '<td><input type="number" class="ES" step="any" placeholder="0"></td>',
+          '<td><input type="number" class="EI" step="any" placeholder="0"></td>',
+          '<td class="row-del"><button type="button" class="del">删</button></td>'
+        ].join('');
+        tbody.appendChild(tr);
+        if (data) {
+          tr.querySelector('.name').value = data.name || '';
+          tr.querySelector('.kind').value = data.kind || 'inc';
+          tr.querySelector('.L').value = data.L != null ? data.L : '';
+          tr.querySelector('.ES').value = data.ES != null ? data.ES : '';
+          tr.querySelector('.EI').value = data.EI != null ? data.EI : '';
+        }
+        tr.querySelector('.del').addEventListener('click', function () {
+          tr.remove();
+          renumber();
+          compute();
+        });
+        ['input', 'change'].forEach(function (ev) {
+          tr.addEventListener(ev, function (e) {
+            var t = e.target;
+            if (!t || !t.classList) return;
+            if (
+              t.classList.contains('L') ||
+              t.classList.contains('ES') ||
+              t.classList.contains('EI') ||
+              t.classList.contains('kind') ||
+              t.classList.contains('name')
+            ) {
+              compute();
+            }
+          });
+        });
+      }
+
+      function renumber() {
+        Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function (tr, i) {
+          tr.cells[0].textContent = String(i + 1);
+        });
+      }
+
+      function compute() {
+        errEl.style.display = 'none';
+        errEl.textContent = '';
+
+        let sumLinc = 0, sumLdec = 0;
+        let sumESinc = 0, sumEIinc = 0;
+        let sumESdec = 0, sumEIdec = 0;
+        let bad = false;
+
+        Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function (tr) {
+          const kind = tr.querySelector('.kind').value;
+          const L = parseNum(tr.querySelector('.L'));
+          const ES = parseNum(tr.querySelector('.ES'));
+          const EI = parseNum(tr.querySelector('.EI'));
+          if (!Number.isFinite(L) || !Number.isFinite(ES) || !Number.isFinite(EI)) {
+            bad = true;
+            return;
+          }
+          if (EI > ES) {
+            errEl.textContent = '存在环「下偏差 > 上偏差」，请检查输入。';
+            errEl.style.display = 'block';
+            bad = true;
+            return;
+          }
+          if (kind === 'inc') {
+            sumLinc += L;
+            sumESinc += ES;
+            sumEIinc += EI;
+          } else {
+            sumLdec += L;
+            sumESdec += ES;
+            sumEIdec += EI;
+          }
+        });
+
+        const rowsSnapshot = readRows();
+        renderLiveChain(rowsSnapshot);
+
+        if (tbody.children.length === 0) {
+          setOut(NaN, NaN, NaN, NaN, NaN, NaN);
+          return;
+        }
+
+        if (bad) {
+          setOut(NaN, NaN, NaN, NaN, NaN, NaN);
+          return;
+        }
+
+        const L0 = sumLinc - sumLdec;
+        const ES0 = sumESinc - sumEIdec;
+        const EI0 = sumEIinc - sumESdec;
+        const maxLim = L0 + ES0;
+        const minLim = L0 + EI0;
+        const T0 = ES0 - EI0;
+
+        if (T0 < 0) {
+          errEl.textContent = '计算得到封闭环公差 T₀ < 0，请核对各环偏差是否录入正确。';
+          errEl.style.display = 'block';
+        }
+
+        setOut(L0, ES0, EI0, maxLim, minLim, T0);
+      }
+
+      function setOut(L0, ES0, EI0, maxLim, minLim, T0) {
+        document.getElementById('outL0').textContent = fmt(L0);
+        document.getElementById('outES0').textContent = fmt(ES0);
+        document.getElementById('outEI0').textContent = fmt(EI0);
+        document.getElementById('outMax').textContent = fmt(maxLim);
+        document.getElementById('outMin').textContent = fmt(minLim);
+        document.getElementById('outT0').textContent = fmt(T0);
+      }
+
+      document.getElementById('btnAdd').addEventListener('click', function () {
+        addRow(null);
+        renumber();
+        compute();
+      });
+
+      document.getElementById('btnSample').addEventListener('click', function () {
+        tbody.innerHTML = '';
+        addRow({ name: 'A₁', kind: 'inc', L: 30, ES: 0.05, EI: 0 });
+        addRow({ name: 'A₂', kind: 'inc', L: 20, ES: 0.03, EI: -0.02 });
+        addRow({ name: 'A₃', kind: 'dec', L: 40, ES: 0.04, EI: 0 });
+        renumber();
+        compute();
+      });
+
+      document.getElementById('btnClear').addEventListener('click', function () {
+        tbody.innerHTML = '';
+        compute();
+      });
+
+      addRow({ name: 'A₁', kind: 'inc', L: '', ES: '', EI: '' });
+      renumber();
+      compute();
+    })();
+  </script>
+</body>
+</html>

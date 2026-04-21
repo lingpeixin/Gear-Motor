@@ -1,0 +1,16 @@
+---
+description: LLM Wiki 工作流 — 遵循 Karpathy 模式与本仓库 AGENTS.md
+alwaysApply: true
+---
+
+# LLM Wiki
+
+在本仓库工作时请**阅读并遵守**根目录 `AGENTS.md`（完整流程与约定）。
+
+要点：
+
+- **不要修改** `raw/` 下已有文件（原始资料只读）。
+- **ingest**：读 raw → 更新 `wiki/` 多页与互链 → 更新 `wiki/index.md` → 在 `wiki/log.md` **末尾追加**记录。
+- **query**：先 `wiki/index.md` 再深入页面；可复用结论应写回 wiki 并更新 index + log。
+- **lint**：出报告，获授权后再改；log 追加记录。
+- 与用户及 wiki 正文默认使用**简体中文**（除非用户另有要求）。

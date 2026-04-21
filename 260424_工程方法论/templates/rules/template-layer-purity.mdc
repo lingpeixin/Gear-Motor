@@ -1,0 +1,128 @@
+---
+description: 核心层纯度守卫；核心层禁 import 上层 / 宿主 API；时钟 / 日志 / 随机数走 host facade
+globs:
+  - "<CORE_LAYER_PATHS>"
+  # 典型值：
+  # - "src/math/**"
+  # - "src/core/**"
+  # - "src/<domain-model>/**"
+  # - "src/perception/**"
+  # - "src/control/**"
+alwaysApply: false
+---
+
+# 核心层纯度规则（template-layer-purity）
+
+## 0 · 触发范围
+
+本规则 glob 匹配的目录统称**核心层**（core layer）。核心层的纯度等级是 P0 或 P1，意味着：
+
+- **能在 Node 里冷启动**（不依赖 DOM / 浏览器 API）；
+- **不依赖渲染引擎 / 网络 / 文件 I/O**；
+- **时钟 / 日志 / 随机数走 host facade**；
+- **未来可以搬到 ROS2 / Unity / 嵌入式**。
+
+## 1 · 禁止导入（硬)
+
+- 禁止 `import three`、`import @babylon/*`、`import cannon-es` 等渲染 / 物理引擎
+- 禁止 `import vue`、`import pinia`、`import vue-router`
+- 禁止 `import` 以下高层目录（按项目层级填）：
+  - `'../render/**'` / `'../ui/**'` / `'../components/**'` / `'../views/**'` / `'../stores/**'`
+
+## 2 · 禁止 API（硬）
+
+核心层**禁止**直接调用：
+
+- `document.*` / `window.*` / `navigator.*`
+- `localStorage` / `sessionStorage` / `indexedDB`
+- `fetch` / `XMLHttpRequest` / `WebSocket`（走 comm 层注入）
+- `performance.now()` / `Date.now()`（走 `host.clock()`）
+- `Math.random()`（走 `host.rng()`）
+- `console.log` / `console.warn` / `console.error`（走 `host.logger()`）
+- `import.meta.env`（走 `host.config()`）
+- `setTimeout` / `setInterval` / `requestAnimationFrame`（走 `host.scheduler()`）
+
+## 3 · 必须（替代接法）
+
+### 3.1 Host Facade
+
+```js
+// src/core/host.js
+export const host = {
+  clock: () => Date.now(),             // 可被测试 mock
+  rng: () => Math.random(),
+  logger: () => console,                // @ci-allow: facade-root
+  scheduler: {
+    setTimeout: globalThis.setTimeout,
+    rAF: globalThis.requestAnimationFrame,
+  },
+};
+
+// 核心层文件
+import { host } from '<path>/core/host.js';
+const now = host.clock();
+```
+
+### 3.2 依赖注入（DI）
+
+核心层需要宿主功能时，通过 `setXxxDeps` 接口接收：
+
+```js
+// core-module.js
+let _deps = {};
+export function setCoreDeps(deps) { _deps = deps; }
+export function doWork() {
+  _deps.onProgress?.(0.5);
+  // ...
+}
+
+// main.js 组合根
+setCoreDeps({ onProgress: (p) => hud.setProgress(p) });
+```
+
+## 4 · @ci-allow 白名单
+
+极少数情况下核心层必须用禁用 API，必须在同一行加：
+
+```js
+const now = performance.now();  // @ci-allow: ns-precision clock not yet in host facade; see TODO
+```
+
+规则：
+- `@ci-allow:` 必须紧跟一段**描述性理由**（≥ 10 字符）
+- CI 统计 `@ci-allow` 数量作为"债 KPI"
+- 每季度 review 一次 `@ci-allow` 是否仍然必要
+
+## 5 · 伴随的 CI 脚本
+
+本 rule 必须有一个伴随的 `scripts/ci-layer-check.mjs`（模板见附录 C **scripts/template-ci-layer-check.mjs** *(Hengine 仓内文件)*）。
+
+**单有 rule 没有 CI = 假防线**。
+
+## 6 · 伴随的冒烟测试
+
+建议 `tests/portable-core-smoke.mjs`：
+
+```js
+// 在纯 Node 里 import 核心目录，炸 = 失败
+await import('<path>/math/index.js');
+await import('<path>/core/index.js');
+// ...
+```
+
+## 7 · 修改前自检
+
+核心层改任何代码前必答（本手册卷三 §8）：
+
+1. 我新加的 import 是否违反层级规则？
+2. 我是否引入了宿主 API？（查 §2 清单）
+3. 我是否应该走 DI 而不是直接 import 上层？
+4. 我是否应该加 `@ci-allow` 注明理由？
+
+---
+
+## 本仓库对应实现
+- Rule：**.cursor/rules/portable-engine-core.mdc** *(Hengine 仓内文件)*
+- CI：**scripts/ci-portable-core-check.mjs** *(Hengine 仓内文件)*
+- Skill：**.cursor/skills/robotics-core-purity/SKILL.md** *(Hengine 仓内文件)*
+- 冒烟：**tests/portable-core-smoke.mjs** *(Hengine 仓内文件)*

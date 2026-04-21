@@ -1,0 +1,100 @@
+---
+description: 改码必测；新功能配契约测试；改动 FSM / public-api 必须跑 contract.test
+alwaysApply: true
+---
+
+# 测试工作流规则（template-testing-workflow）
+
+## 0 · 核心铁律
+
+> 任何对 `src/**` 的非注释改动都必须有与之关联的测试：
+> - 修 bug：**先写**一个失败的测试，再改代码让它变绿；
+> - 加功能：**同步加**单元测试或契约测试；
+> - 改 FSM：**必须**跑 contract.test 遍历所有合法边。
+
+## 1 · 禁令
+
+- **禁止**在没有测试的情况下合入修改（除非只是改注释或文档）
+- **禁止**通过 `skip` / `xit` 绕过失败测试（超过 3 天要么修要么删测试）
+- **禁止**把 console.error / console.warn 当作"不是 bug 的小问题"——见 console-health 机制
+
+## 2 · 必须
+
+### 2.1 测试文件位置
+
+- 单元测试：`src/<module>/__tests__/<name>.test.js`
+- 契约测试：`src/<module>/__tests__/<name>.contract.test.js`
+- 集成测试（跨模块）：`tests/integration/<name>.test.js`
+- E2E：`tests/e2e/<name>.spec.js`
+
+### 2.2 契约测试
+
+对以下类型的代码**必须**有契约测试：
+
+- **FSM**：遍历 meta 所有合法边；验证非法边拒绝
+- **Ticket 模式的模块**：验证 5 态生命周期 + 幂等 cancel
+- **公共 API**：验证字段存在、类型、返回值结构
+
+### 2.3 Console 健康测试
+
+建议全局 setup 文件 `<TEST_SETUP_PATH>/console-health-setup.js`：
+
+```js
+// 把 console.error / console.warn 当成测试失败信号
+// 只有 allowlist 里的才放过
+```
+
+作用：**防止悄默地加 warning 绕过问题**。
+
+### 2.4 可移植性烟测
+
+如有核心层（layer-purity rule 保护的目录），必须：
+
+```bash
+node tests/portable-core-smoke.mjs
+```
+
+每次 push 都跑；炸 = 核心层失去可迁移性。
+
+## 3 · 运行命令
+
+```bash
+npm run test              # 全量单测
+npm run ci:unit           # 同上但 verbose
+npm run smoke             # 可移植性烟测
+npm run ci:e2e            # Playwright
+npm run ci                # 全套（静态 + 单测 + 烟测）
+```
+
+## 4 · CI 必跑
+
+`.gitlab-ci.yml` 或 `.github/workflows/ci.yml` 的 test stage 必须：
+
+- 跑全量 vitest
+- 跑可移植性烟测
+- 跑 linting 类 CI（layer-check / encoding-check / ...）
+- 失败即拒合
+
+## 5 · 覆盖率指引（非强制）
+
+- **核心层**（layer-purity 保护的目录）：建议 80%+ 行覆盖
+- **业务模块**：建议 50%+
+- **UI 组件**：建议 30%+（E2E 为主）
+
+硬性要求：**关键算法必须有一条路径被测**（不看百分比看关键路径）。
+
+## 6 · 修测试的判据
+
+遇到失败测试时，按顺序排查：
+
+1. **代码 bug** → 改代码
+2. **测试 bug**（测错了预期）→ 改测试；**必须** commit message 说明"修测试而非代码"
+3. **规约改了** → 同步改代码 + 测试 + 文档
+4. **flaky 测试** → 不得 skip，必须找到 root cause 修稳
+
+---
+
+## 本仓库对应实现
+- Rule：**.cursor/rules/testing-workflow.mdc** *(Hengine 仓内文件)*
+- Console 健康：**src/__tests__/console-health-setup.js** *(Hengine 仓内文件)*
+- 可移植冒烟：**tests/portable-core-smoke.mjs** *(Hengine 仓内文件)*

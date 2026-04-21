@@ -1,0 +1,106 @@
+---
+module: <module-name>
+layer: L<N>
+owner: <team-or-owner>
+status: active | experimental | deprecated
+depends: [<module-a>, <module-b>]
+dependents: [<module-x>, <module-y>]
+public-api:
+  - <exported-symbol-1>
+  - <exported-symbol-2>
+host-api-usage:
+  - <none | dom | three | network | fs>
+design-invariants:
+  - <invariant-1>
+  - <invariant-2>
+---
+
+# <module-name>
+
+> 一句话定位：**<本模块在整个系统里干什么，不干什么>**
+
+## 1 · 职责边界
+
+**做**：
+
+- <本模块负责的事 1>
+- <本模块负责的事 2>
+
+**不做**：
+
+- <容易被误加到本模块的事 1>
+- <容易被误加到本模块的事 2>
+
+## 2 · 分层与依赖
+
+- 本层：**L<N> · <层名>**
+- 允许 import：`<module-a>` / `<module-b>`（同层或更低层）
+- 禁止 import：`<module-higher-1>` / `<module-higher-2>`
+- 是否允许宿主 API：`<none | specific host API>`
+
+## 3 · 公共 API
+
+| 名称 | 类型 | 说明 | 稳定级别 |
+|---|---|---|---|
+| `<api-1>` | function | <做什么> | 稳定 |
+| `<api-2>` | factory | <做什么> | 实验中 |
+| `<api-3>` | class | <做什么> | 已废弃，迁至 `<new-api>` |
+
+> 外部模块**只能**依赖上表中的符号；凡不在表中的 export 都是内部实现，随时可能变。
+
+## 4 · 数据流 / 状态 / 事件
+
+### 4.1 输入
+
+- `<input-1>`：<来源 / 含义>
+- `<input-2>`：<来源 / 含义>
+
+### 4.2 输出
+
+- `<output-1>`：<流向 / 含义>
+- `<output-2>`：<流向 / 含义>
+
+### 4.3 事件
+
+- `emit: <namespace>:<event-1>` · <时机 / payload>
+- `listen: <namespace>:<event-2>` · <时机 / reaction>
+
+## 5 · 设计不变量（@design-invariant）
+
+- **<invariant-1>**：<为什么必须成立 / 如果破了会怎样>
+- **<invariant-2>**：<为什么必须成立>
+
+破坏任一不变量都属于架构级 Bug；修之前必须改本文档 + 加回归测试。
+
+## 6 · 测试
+
+- 单元：`__tests__/<module>.spec.js`
+- 契约：`__tests__/<module>-contract.spec.js`（如有公共 API）
+- 集成：`tests/<scenario>.integration.js`（如跨模块）
+
+## 7 · 已知缺陷 / 技术债
+
+| ID | 描述 | 严重度 | 登记日 | 负责人 |
+|---|---|---|---|---|
+| `<module>-001` | <缺陷描述> | P1 | YYYY-MM-DD | <owner> |
+
+## 8 · 历史
+
+| 日期 | 变更 | 决议文档 |
+|---|---|---|
+| YYYY-MM-DD | 初版 | `docs/YYMMDD_NN_<topic>.md` |
+| YYYY-MM-DD | 引入 X | `docs/YYMMDD_NN_<topic>.md` |
+
+## 9 · 扩展指引
+
+（本模块的定制 / 继承 / 新增子功能的 SOP）
+
+1. <step 1>
+2. <step 2>
+3. <step 3>
+
+---
+
+**维护**：本文件与代码同仓；任何破坏本文声明契约的代码变更必须同步更新本文。
+
+**模板说明**：请替换所有 `<...>` 占位符；删除未使用的 section（但保留 frontmatter 完整字段以便 CI 检查）。

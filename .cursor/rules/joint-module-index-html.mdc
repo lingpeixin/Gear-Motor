@@ -1,0 +1,35 @@
+---
+description: 单文件关节模组页 index.html — CSS 变量 token、localStorage 键、支路绑定、ECharts 降级
+globs:
+  - "index.html"
+alwaysApply: false
+---
+
+# `index.html` 单页契约（关节模组计算）
+
+修改本文件前请同时对照 **`REQUIREMENTS.md`** 与 **`wiki/joint-module-calculator.md`**。
+
+## 结构
+
+- 单文件：HTML + `<style>` + `<script>`；新增样式优先复用 **`:root` CSS 变量**（`--blue`、`--border` 等），避免散落硬编码色值
+- 关节自由度 **k** 与 DOM：电机/齿轮/输出轴 **同序号绑定**；检索 `data-joint-dof` 等现有约定，勿跨支路混算
+
+## 存储键
+
+- `localStorage` 键名与快照版本须与 **`REQUIREMENTS.md`** 表格一致；结构升级用**新键或版本字段**，并保留迁移说明
+
+## 计算与防抖
+
+- 重做汇总路径时保持 **`scheduleJointModuleRecalc`** / **`JOINT_RECALC_DEBOUNCE_MS`** 语义；勿引入未防抖的输入高频全量重算（除非需求变更并更新 REQUIREMENTS）
+
+## ECharts
+
+- CDN 加载失败或 `typeof echarts === 'undefined'` 时：**早退、不抛错**；文本/表格主路径仍可更新（见需求 R5）
+
+## 可访问与语言
+
+- 保持 `lang="zh-CN"`；关键交互控件保留可读标签/提示，与现有文案风格一致
+
+## 依据
+
+Hengine 方法论卷五（Rules/Skills 治理）中的 **UI 与产物规范**思路，映射到单文件 SPA。

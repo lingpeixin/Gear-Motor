@@ -56,7 +56,7 @@
       background: var(--bg-page);
       color: var(--text);
       min-height: 100vh;
-      padding: 20px;
+      padding: 12px 10px;
       line-height: 1.5;
     }
 
@@ -70,7 +70,7 @@
       flex-direction: row;
       align-items: stretch;
       gap: 0;
-      max-width: 1600px;
+      max-width: 100%;
       margin: 0 auto;
       --split-input-pct: 60%;
     }
@@ -379,7 +379,7 @@
       border-bottom: 1px solid var(--border);
     }
 
-    /* 右侧输出卡片的内容区（目前是占位文字） */
+    /* 右侧输出卡片的内容区（模组性能/强度为脚本填充；温升/重量/成本为占位） */
     .out-card__body {
       padding: 16px;
       min-height: 72px;
@@ -458,11 +458,57 @@
       margin-bottom: 8px;
     }
 
-    /* ECharts 曲线图占用的矩形区域（宽高决定图表大小） */
+    /* 外层：默认高度；右下角手柄拖动改宽高后，内层 ECharts 随 resize */
+    .motor-curve-chart-outer {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      height: 300px;
+      min-height: 200px;
+      max-height: min(1200px, 90vh);
+      box-sizing: border-box;
+    }
+
+    .motor-curve-chart-outer .motor-curve-chart {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .motor-curve-resize-handle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 20px;
+      height: 20px;
+      cursor: nwse-resize;
+      z-index: 8;
+      border-radius: 0 0 2px 0;
+      background: linear-gradient(
+        135deg,
+        transparent 0%,
+        transparent 40%,
+        rgba(21, 101, 192, 0.25) 40%,
+        rgba(21, 101, 192, 0.45) 100%
+      );
+      touch-action: none;
+    }
+
+    .motor-curve-resize-handle:hover {
+      background: linear-gradient(
+        135deg,
+        transparent 0%,
+        transparent 35%,
+        rgba(21, 101, 192, 0.4) 35%,
+        rgba(21, 101, 192, 0.65) 100%
+      );
+    }
+
+    /* 独立图表 div（无外层时兜底，一般被 .motor-curve-chart-outer 包住） */
     .motor-curve-chart {
       width: 100%;
       height: 300px;
-      min-height: 240px;
+      min-height: 200px;
     }
 
     .motor-curve-note {
@@ -474,7 +520,7 @@
 
     /* 页面最上方总标题「关节模组计算相关」 */
     .page-name {
-      max-width: 1600px;
+      max-width: 100%;
       margin: 0 auto 18px;
       font-size: 22px;
       font-weight: 600;
@@ -678,7 +724,7 @@
         </div>
         <div class="panel__body">
           <p class="hint">
-            可添加多个壳体零件，各自维护材料、密度、三维文件等信息；输出模块中将按零件分别列出。「保存外壳参数」单独写入本机列表，与电机/齿轮存档无关。
+            可添加多个壳体零件，各自维护材料、密度、三维文件等信息；输出模块中将按零件分别列出。「保存外壳参数」单独写入本机列表，与电机/齿轮存档无关。<strong>当前版本</strong>右侧模组性能/强度<strong>不使用</strong>本列表数据（仅存档；待「模组重量」等与外壳对接后再衔接）。
           </p>
           <div class="motor-toolbar">
             <button type="button" class="btn-add" id="addHousingPart">+ 添加壳体零件</button>
@@ -697,7 +743,7 @@
         </div>
         <div class="panel__body">
           <p class="hint">
-            与上方自由度数量一致：第 k 块对应<strong>关节自由度 k</strong>在输出端的连接与安装占位参数（与第 k 路电机 + 第 k 路齿轮同序绑定）。可单独保存到本机。
+            与上方自由度数量一致：第 k 块对应<strong>关节自由度 k</strong>在输出端的连接与安装占位参数（与第 k 路电机 + 第 k 路齿轮同序绑定）。可单独保存到本机。<strong>当前版本</strong>右侧模组性能/强度<strong>不使用</strong>本块字段（仅存档）。
           </p>
           <div class="motor-toolbar">
             <button type="button" class="btn-add" id="saveShaftParams">保存输出轴连接参数</button>
@@ -716,7 +762,7 @@
       aria-label="拖动调节输入模块与输出模块宽度占比"
     ></div>
 
-    <!-- 右栏：计算结果展示区（当前多为占位，以后可接真实计算） -->
+    <!-- 右栏：计算结果展示区（模组性能/强度为实时计算；温升/重量/成本仍为占位） -->
     <div class="col col--output" id="colOutput">
       <h1 class="col-title">输出模块</h1>
 
@@ -730,7 +776,7 @@
       <section class="out-card" id="out-strength">
         <div class="out-card__title">强度计算模块</div>
         <div class="out-card__body" id="out-strength-body">
-          <p class="hint">圆柱/行星级给出 σ 与分侧安全系数（许用应力来自左侧材料示范表）；蜗杆、锥齿轮级见说明列。T<sub>in</sub> 为同序号电机堵转；各级扭矩链与左侧只读框一致。</p>
+          <p class="hint">圆柱/行星：齿面（σ<sub>H</sub>、S<sub>H</sub>）按额定扭矩/转速与寿命；齿根（σ<sub>F</sub>、S<sub>F</sub>）按堵转扭矩。表格中额T/堵T 分列。蜗杆、锥齿轮见说明列。</p>
         </div>
       </section>
       <section class="out-card" id="out-thermal">
@@ -848,6 +894,8 @@
       var HOUSING_SNAP_VERSION = 1;
       var SHAFT_STORAGE_KEY = 'gearMotor_shaftInput_v1';
       var SHAFT_SNAP_VERSION = 1;
+      /** 左侧电机/齿轮输入变化后，防抖刷新右侧性能/强度（毫秒）。与 REQUIREMENTS.md §2 R4 及界面「约 0.3s」一致为近似。 */
+      var JOINT_RECALC_DEBOUNCE_MS = 320;
       /* 堵转扭矩换算：1 g·cm = 9.80665e-5 N·m；1000 mN·m = 1 N·m */
       var STALL_GCM_TO_NM = 9.80665e-5;
       var STALL_NM_TO_GCM = 1 / STALL_GCM_TO_NM;
@@ -1279,17 +1327,32 @@
         }
         return {
           color: ['#1565c0', '#2e7d32', '#ef6c00', '#c62828', '#1b5e20'],
+          /* 图例放底部并支持横向滚动，避免与多 Y 轴名称挤在顶部重叠 */
           legend: {
             data: ['N 转速', 'η 效率', 'I 电流', 'P 功率', '最高效率点 η'],
-            top: 4,
+            type: 'scroll',
+            orient: 'horizontal',
+            bottom: 4,
+            left: 'center',
+            width: '96%',
+            itemGap: 14,
+            itemWidth: 18,
+            padding: [4, 8],
             textStyle: { fontSize: 11 }
           },
           tooltip: {
             trigger: 'axis',
+            confine: true,
             axisPointer: {
               type: 'cross',
+              /* 关闭十字准星在图内/轴旁的浮动数值标签，数值以 tooltip 为准，避免与曲线、网格线叠字 */
               label: {
-                formatter: formatCurveCrossLabel
+                show: false
+              },
+              crossStyle: {
+                color: 'rgba(100, 116, 139, 0.55)',
+                width: 1,
+                type: 'dashed'
               }
             },
             valueFormatter: function (val) {
@@ -1301,7 +1364,19 @@
               return (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
             }
           },
-          grid: { left: 56, right: 212, top: 36, bottom: 48 },
+          /* 仅框内滚轮/拖拽缩放，无底部进度条；filterMode:none 避免多 Y 轴误裁曲线 */
+          dataZoom: [
+            { type: 'inside', xAxisIndex: 0, filterMode: 'none' },
+            { type: 'inside', yAxisIndex: [0, 1, 2, 3], filterMode: 'none' }
+          ],
+          /* top 须留足纵轴标题区（nameLocation:end 在轴顶端）；containLabel 将刻度纳入布局，避免轴名被裁切 */
+          grid: {
+            left: 64,
+            right: 224,
+            top: 56,
+            bottom: 72,
+            containLabel: true
+          },
           xAxis: {
             type: 'value',
             name: '扭矩 (g·cm)',
@@ -1311,6 +1386,8 @@
             max: d.tauMax,
             axisLine: { lineStyle: { color: '#78909c' } },
             axisLabel: {
+              hideOverlap: true,
+              margin: 8,
               formatter: function (v) {
                 var n = Number(v);
                 if (!isFinite(n)) return '';
@@ -1327,11 +1404,16 @@
             {
               type: 'value',
               name: '转速 (r/min)',
+              nameLocation: 'end',
+              nameGap: 12,
+              nameTextStyle: { fontSize: 11 },
               position: 'left',
               min: 0,
               max: d.nMax,
               axisLine: { show: true, lineStyle: { color: '#1565c0' } },
               axisLabel: {
+                hideOverlap: true,
+                margin: 8,
                 formatter: function (v) {
                   return String(Math.round(Number(v)));
                 }
@@ -1345,14 +1427,17 @@
               type: 'value',
               name: '效率 η (%)',
               nameLocation: 'end',
-              nameGap: 10,
+              nameGap: 18,
+              nameTextStyle: { fontSize: 11 },
               position: 'right',
               offset: 0,
               min: 0,
               max: etaTop,
+              splitNumber: 5,
               axisLine: { show: true, lineStyle: { color: '#2e7d32' } },
               axisLabel: {
-                margin: 10,
+                hideOverlap: true,
+                margin: 12,
                 fontSize: 10,
                 align: 'left',
                 formatter: function (v) {
@@ -1365,14 +1450,17 @@
               type: 'value',
               name: '电流 (mA)',
               nameLocation: 'end',
-              nameGap: 10,
+              nameGap: 18,
+              nameTextStyle: { fontSize: 11 },
               position: 'right',
-              offset: 86,
+              offset: 88,
               min: 0,
               max: iTop,
+              splitNumber: 5,
               axisLine: { show: true, lineStyle: { color: '#ef6c00' } },
               axisLabel: {
-                margin: 10,
+                hideOverlap: true,
+                margin: 12,
                 fontSize: 10,
                 align: 'left',
                 formatter: function (v) {
@@ -1385,14 +1473,17 @@
               type: 'value',
               name: '功率 (W)',
               nameLocation: 'end',
-              nameGap: 10,
+              nameGap: 18,
+              nameTextStyle: { fontSize: 11 },
               position: 'right',
-              offset: 172,
+              offset: 176,
               min: 0,
               max: pTop,
+              splitNumber: 5,
               axisLine: { show: true, lineStyle: { color: '#c62828' } },
               axisLabel: {
-                margin: 10,
+                hideOverlap: true,
+                margin: 12,
                 fontSize: 10,
                 align: 'left',
                 formatter: function (v) {
@@ -1505,6 +1596,58 @@
         });
       }
 
+      /**
+       * 曲线容器右下角拖动：改变外层 .motor-curve-chart-outer 宽高，并 echarts.resize()。
+       * 不增加底部 dataZoom 滑块；框内缩放仍用 dataZoom inside。
+       */
+      function wireEchartsCornerResize(outerEl, chartInstance) {
+        var handle =
+          outerEl && outerEl.querySelector
+            ? outerEl.querySelector('.motor-curve-resize-handle')
+            : null;
+        if (!handle || !chartInstance || typeof chartInstance.resize !== 'function') return;
+
+        var moveHandler;
+        var upHandler;
+
+        function onDown(e) {
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          var startX = e.clientX;
+          var startY = e.clientY;
+          var startW = outerEl.offsetWidth;
+          var startH = outerEl.offsetHeight;
+
+          moveHandler = function (me) {
+            var dx = me.clientX - startX;
+            var dy = me.clientY - startY;
+            var parent = outerEl.parentElement;
+            var maxW = parent && parent.clientWidth ? parent.clientWidth : 2000;
+            var w = Math.max(220, Math.min(maxW, startW + dx));
+            var h = Math.max(200, Math.min(1200, startH + dy));
+            outerEl.style.width = w + 'px';
+            outerEl.style.boxSizing = 'border-box';
+            outerEl.style.height = h + 'px';
+            chartInstance.resize();
+          };
+
+          upHandler = function () {
+            document.removeEventListener('mousemove', moveHandler);
+            document.removeEventListener('mouseup', upHandler);
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+          };
+
+          document.body.style.cursor = 'nwse-resize';
+          document.body.style.userSelect = 'none';
+          document.addEventListener('mousemove', moveHandler);
+          document.addEventListener('mouseup', upHandler);
+        }
+
+        handle.addEventListener('mousedown', onDown);
+      }
+
       /* 在 DOM 里找到每路的 curve 容器，echarts.init 后塞进 motorCurveChartInstances 数组 */
       function initMotorCurveCharts(n) {
         motorCurveChartInstances = [];
@@ -1515,8 +1658,10 @@
             motorCurveChartInstances.push(null);
             continue;
           }
+          var outer = el.closest ? el.closest('.motor-curve-chart-outer') : null;
           var ch = echarts.init(el);
           motorCurveChartInstances.push(ch);
+          wireEchartsCornerResize(outer, ch);
           wireMotorCurveRefresh(ci);
           updateMotorCurveChart(ci);
         }
@@ -1824,7 +1969,11 @@
           var el = els[ei];
           if (el.id && el.id.indexOf('gear-b') === 0) {
             /* 扭矩只读框由程序刷新，不写入存档，避免载入过期计算值 */
-            if (el.id.indexOf('-tin-readout') !== -1 || el.id.indexOf('-tout-readout') !== -1) {
+            if (
+              el.id.indexOf('-tin-readout') !== -1 ||
+              el.id.indexOf('-tout-readout') !== -1 ||
+              el.id.indexOf('-a-auto') !== -1
+            ) {
               continue;
             }
             byId[el.id] = el.value;
@@ -1857,6 +2006,7 @@
           if (node && 'value' in node) node.value = data.byId[id];
         }
         refreshAllGearStageEtaDisplays();
+        refreshAllGearCenterDistanceAutoDisplays();
         scheduleJointModuleRecalc();
       }
 
@@ -1911,7 +2061,11 @@
         for (ei = 0; ei < els.length; ei++) {
           var el = els[ei];
           if (!el.id || el.id.indexOf(prefix) !== 0) continue;
-          if (el.id.indexOf('-tin-readout') !== -1 || el.id.indexOf('-tout-readout') !== -1) {
+          if (
+            el.id.indexOf('-tin-readout') !== -1 ||
+            el.id.indexOf('-tout-readout') !== -1 ||
+            el.id.indexOf('-a-auto') !== -1
+          ) {
             continue;
           }
           var rel = el.id.slice(prefix.length);
@@ -1943,6 +2097,7 @@
           if (node && 'value' in node) node.value = snap.relById[rel];
         }
         refreshGearBranchStageEtaDisplays(targetIdx);
+        refreshGearBranchCenterDistanceAutoDisplays(targetIdx);
         scheduleJointModuleRecalc();
       }
 
@@ -2358,7 +2513,10 @@
               '</div>' +
               '<div class="motor-curve-wrap">' +
               '<div class="motor-curve-title">电机性能曲线（N 转速、η 效率、P 输出功率、I 电流；横轴堵转扭矩 g·cm；手填 η% 时 η 与 P 整体缩放，绿点与曲线在 τ_η 处一致）</div>' +
+              '<div class="motor-curve-chart-outer">' +
               '<div class="motor-curve-chart" id="' + bid + '-curve"></div>' +
+              '<div class="motor-curve-resize-handle" title="拖动右下角调整曲线图区域大小" aria-label="拖动右下角调整曲线图区域大小"></div>' +
+              '</div>' +
               '<p class="motor-curve-note">未填最高效率点扭矩/转速/电流时：N、I 在 0～堵转间线性，η=P机/(V·I)。若三者均有效且 0&lt;τ_η&lt;堵转：N、I 分段线性经过该点；η、P 先按公式算，若再填 η% 则整体乘比例使 τ_η 处 η 等于手填值（仍满足 η=P机/P入）。横轴上含精确 τ_η 采样点。与铭牌曲线仍可能有偏差。</p>' +
               '</div>';
             wrap.appendChild(head);
@@ -2535,6 +2693,21 @@
           gearNumFieldHtml(p + '-x2', 'x<sub>2</sub> · 大轮变位系数', 0, '0.01', undefined) +
           gearNumFieldHtml(p + '-b1', 'b<sub>1</sub> · 小轮齿宽 (mm)', 2, '0.01', 0) +
           gearNumFieldHtml(p + '-b2', 'b<sub>2</sub> · 大轮齿宽 (mm)', 2, '0.01', 0) +
+          '</div>' +
+          '<p class="hint" style="margin-top:12px;margin-bottom:10px">' +
+          '<strong>中心距</strong>：<strong>手动</strong>可填实际装配中心距 a<sub>w</sub>（mm），参与<strong>右侧强度</strong>赫兹与弯曲计算；若留空则 a<sub>w</sub> 由变位与压力角解出。<strong>自动</strong>为理论工作中心距：' +
+          'inv(α<sub>wt</sub>)=inv(α<sub>t</sub>)+2(x₁+x₂)/(z₁+z₂)·tan α<sub>n</sub>，a<sub>w</sub>=a·cos α<sub>t</sub>/cos α<sub>wt</sub>（a 为参考中心距 m<sub>n</sub>(z₁+z₂)/(2cosβ)）。' +
+          '</p>' +
+          '<div class="gear-geom-grid">' +
+          gearNumFieldHtml(p + '-a-manual', 'a · 中心距（手动，mm）', null, '0.001', 0) +
+          '<div class="field"><label for="' +
+          p +
+          '-a-auto">a · 中心距（自动计算，mm）</label>' +
+          '<input type="text" id="' +
+          p +
+          '-a-auto" readonly tabindex="-1" ' +
+          'style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:#f0f4f8;font-size:14px" ' +
+          'title="由 m_n、z₁、z₂、β 计算；仅「圆柱齿轮」类型时刷新"></div>' +
           '</div></div>';
 
         var planetary =
@@ -2579,7 +2752,7 @@
       /**
        * 链底部公共区：材料/寿命（每支路一条）+ 链效率说明。
        * 【材料】主动齿/从动齿为下拉选型，id 前缀 gear-b{branchIdx}-，纳入「保存齿轮」与支路复制粘贴。
-       * 【寿命】产品设计寿命（h），仅作记录与右侧回显，不参与当前 σ 简化公式（避免破坏既有计算）。
+       * 【寿命】产品设计寿命（h）：参与右侧 σ<sub>H lim</sub>、σ<sub>F lim</sub> 的 Z<sub>N</sub>、Y<sub>N</sub> 周次折减（与电机参考转速、各级传动比推算该级小轮转速）。
        */
       function buildGearChainCommonHtml(branchIdx) {
         var p = 'gear-b' + branchIdx;
@@ -2600,7 +2773,7 @@
           '<div class="gear-chain-common">' +
           '<div class="gear-eta-title">材料选型、寿命与强度校核关联</div>' +
           '<p class="hint" style="margin-top:0">' +
-          '<strong>T<sub>in</sub>（强度起点）：</strong>程序取<strong>同序号电机支路堵转扭矩</strong>作为第 1 级主动轴输入（N·m，由堵转三栏换算），<strong>不使用</strong>最高效率点扭矩。请在电机侧填写堵转相关栏。' +
+          '<strong>T<sub>in</sub>（强度起点）：</strong>程序取<strong>同序号电机支路堵转扭矩</strong>作为第 1 级主动轴输入（N·m，由堵转三栏换算），<strong>不使用</strong>最高效率点扭矩。请在电机侧填写堵转相关栏。<strong>寿命</strong>与<strong>空载/效率点转速</strong>（取空载优先）用于推算各啮合周次并折减许用。' +
           '</p>' +
           '<div class="gear-geom-grid">' +
           '<div class="field"><label for="' +
@@ -2624,7 +2797,7 @@
           '-life-hours">产品设计寿命时长（h）</label>' +
           '<input type="number" id="' +
           p +
-          '-life-hours" min="0" step="any" placeholder="例：20000" title="小时；当前不参与温升/磨损自动算">' +
+          '-life-hours" min="0" step="any" placeholder="例：20000" title="小时；参与右侧齿面/齿根许用折减（Z_N、Y_N）">' +
           '</div>' +
           '</div>' +
           '<p class="hint" style="margin-bottom:0;margin-top:14px">' +
@@ -2641,14 +2814,89 @@
         return isFinite(v) ? v : null;
       }
 
+      /**
+       * 圆柱齿轮级「自动中心距」：与强度同一套渐开线关系（α<sub>n</sub>、β、x₁、x₂），
+       * **不**读取手动中心距框（该框仅参与右侧强度中的 a<sub>w</sub> 可选覆盖）。
+       */
+      function updateGearStageCenterDistanceAuto(branchIdx, stageIdx) {
+        var p = 'gear-b' + branchIdx + '-s' + stageIdx;
+        var outEl = document.getElementById(p + '-a-auto');
+        if (!outEl) return;
+        var typeEl = document.getElementById(p + '-type');
+        var cat = typeEl ? mapGearTypeToCategory(typeEl.value) : 'unknown';
+        if (cat !== 'cylindrical') {
+          outEl.value = '';
+          return;
+        }
+        var geom = computeCylindricalInvoluteGeometry(branchIdx, stageIdx, {
+          ignoreManualForDisplay: true
+        });
+        if (!geom || !isFinite(geom.aW)) {
+          outEl.value = '';
+          return;
+        }
+        outEl.value = String(Math.round(geom.aW * 1e6) / 1e6);
+      }
+
+      /** 刷新一条支路各级「中心距自动」只读框 */
+      function refreshGearBranchCenterDistanceAutoDisplays(branchIdx) {
+        var countEl = document.getElementById('gear-b' + branchIdx + '-stage-count');
+        var kSt = countEl ? parseInt(countEl.value, 10) || 1 : 1;
+        if (kSt < 1) kSt = 1;
+        if (kSt > MAX_GEAR_STAGES) kSt = MAX_GEAR_STAGES;
+        var s;
+        for (s = 1; s <= kSt; s++) {
+          updateGearStageCenterDistanceAuto(branchIdx, s);
+        }
+      }
+
+      function refreshAllGearCenterDistanceAutoDisplays() {
+        var n = getN();
+        var b;
+        for (b = 0; b < n; b++) {
+          refreshGearBranchCenterDistanceAutoDisplays(b);
+        }
+      }
+
+      /**
+       * 圆柱几何量变化时刷新「中心距自动」；与 η 分项监听方式类似。
+       */
+      function wireGearCylindricalCenterDistanceInputs(panelsHost, branchIdx) {
+        var panels = panelsHost.querySelectorAll('.gear-stage-panel');
+        var pi;
+        for (pi = 0; pi < panels.length; pi++) {
+          var panel = panels[pi];
+          var st = parseInt(panel.getAttribute('data-gear-stage-panel'), 10);
+          if (!isFinite(st)) continue;
+          var p = 'gear-b' + branchIdx + '-s' + st;
+          var run = (function (b, stage) {
+            return function () {
+              updateGearStageCenterDistanceAuto(b, stage);
+              scheduleJointModuleRecalc();
+            };
+          })(branchIdx, st);
+          var cylSuffixes = ['z1', 'z2', 'mn', 'alpha', 'beta', 'x1', 'x2', 'a-manual'];
+          var si;
+          for (si = 0; si < cylSuffixes.length; si++) {
+            var el = document.getElementById(p + '-' + cylSuffixes[si]);
+            if (el) {
+              el.addEventListener('input', run);
+              el.addEventListener('change', run);
+            }
+          }
+          updateGearStageCenterDistanceAuto(branchIdx, st);
+        }
+      }
+
       /** 切换类型后显示/隐藏对应 fieldset，并触发右侧重算 */
-      function bindGearTypeAdaptiveFields(panelsHost) {
+      function bindGearTypeAdaptiveFields(panelsHost, branchIdx) {
         var panels = panelsHost.querySelectorAll('.gear-stage-panel');
         var pi;
         for (pi = 0; pi < panels.length; pi++) {
           (function (panel) {
             var typeSel = panel.querySelector('.gear-type-select');
             if (!typeSel) return;
+            var st = parseInt(panel.getAttribute('data-gear-stage-panel'), 10) || 1;
             function sync() {
               var cat = mapGearTypeToCategory(typeSel.value);
               var blocks = panel.querySelectorAll('.gear-type-fieldset');
@@ -2657,6 +2905,7 @@
                 var blk = blocks[bi];
                 blk.style.display = blk.getAttribute('data-gear-fieldset') === cat ? 'block' : 'none';
               }
+              updateGearStageCenterDistanceAuto(branchIdx, st);
               scheduleJointModuleRecalc();
             }
             typeSel.addEventListener('change', sync);
@@ -2714,6 +2963,20 @@
         var mnm = readInputFloatById(bid + '-eta-torque-mnm');
         if (mnm !== null && mnm > 0) return mnm * STALL_MNM_TO_NM;
         return null;
+      }
+
+      /** 齿面接触强度：额定扭矩（N·m），与「最高效率点」三栏一致 */
+      function readMotorBranchRatedTorqueNm(branchIdx) {
+        return readMotorBranchEtaTorqueNmOnly(branchIdx);
+      }
+
+      /** 齿面接触强度：额定转速（r/min），优先最高效率点转速，否则空载 n₀，缺省 1500 */
+      function readMotorBranchRatedSpeedRpm(branchIdx) {
+        var ne = readInputFloatById('motor-branch-' + branchIdx + '-eta-speed');
+        var n0 = readMotorBranchNoLoadSpeedRpm(branchIdx);
+        if (ne !== null && ne > 0 && isFinite(ne)) return ne;
+        if (n0 !== null && n0 > 0 && isFinite(n0)) return n0;
+        return 1500;
       }
 
       function readEtaPct(id) {
@@ -2935,9 +3198,8 @@
 
       /*
         关节输出端曲线：轴名与电机支路曲线对应，数据为折合后。
-        【防重叠】本图例比电机侧多「输出」等字样、右侧四纵轴并排，默认 grid 易与图例/刻度/轴标题互叠。
-        做法：图例放底部并 type:scroll 单行排不下时可横滑；加大 grid 左/右/下留白；右侧三轴 offset 加宽；
-        各轴 axisLabel.hideOverlap；十字准星标签加 margin；横轴 nameGap 略增。仅作用于本函数，不改电机侧曲线。
+        【防重叠】与电机侧一致：grid.containLabel、top 留轴标题；无底部 dataZoom 滑块（改由容器右下角拖动缩放）；十字准星不显示轴旁浮字；
+        tooltip.confine；dataZoom inside 框内滚轮/拖移。仅本函数。
       */
       function buildJointOutputCurveOption(d) {
         var pTop = Math.max(1, d.pMax * 1.12);
@@ -2962,7 +3224,7 @@
             data: ['N 输出转速', 'η 效率', 'I 电流', 'P 输出功率', '最高效率点 η'],
             type: 'scroll',
             orient: 'horizontal',
-            bottom: 2,
+            bottom: 4,
             left: 'center',
             width: '96%',
             itemGap: 10,
@@ -2970,11 +3232,16 @@
           },
           tooltip: {
             trigger: 'axis',
+            confine: true,
             axisPointer: {
               type: 'cross',
               label: {
-                formatter: formatCurveCrossLabel,
-                margin: 6
+                show: false
+              },
+              crossStyle: {
+                color: 'rgba(100, 116, 139, 0.55)',
+                width: 1,
+                type: 'dashed'
               }
             },
             valueFormatter: function (val) {
@@ -2986,11 +3253,16 @@
               return (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
             }
           },
+          dataZoom: [
+            { type: 'inside', xAxisIndex: 0, filterMode: 'none' },
+            { type: 'inside', yAxisIndex: [0, 1, 2, 3], filterMode: 'none' }
+          ],
           grid: {
             left: 78,
             right: 56 + yOffP + 52,
-            top: 22,
-            bottom: 72
+            top: 56,
+            bottom: 72,
+            containLabel: true
           },
           xAxis: {
             type: 'value',
@@ -3019,10 +3291,13 @@
             {
               type: 'value',
               name: '输出转速 (r/min)',
+              nameLocation: 'end',
+              nameGap: 12,
               nameTextStyle: { fontSize: 11 },
               position: 'left',
               min: 0,
               max: d.nMax,
+              splitNumber: 5,
               axisLine: { show: true, lineStyle: { color: '#1565c0' } },
               axisLabel: {
                 hideOverlap: true,
@@ -3040,12 +3315,13 @@
               type: 'value',
               name: '效率 η (%)',
               nameLocation: 'end',
-              nameGap: 12,
+              nameGap: 18,
               nameTextStyle: { fontSize: 10 },
               position: 'right',
               offset: 0,
               min: 0,
               max: etaTop,
+              splitNumber: 5,
               axisLine: { show: true, lineStyle: { color: '#2e7d32' } },
               axisLabel: {
                 hideOverlap: true,
@@ -3062,12 +3338,13 @@
               type: 'value',
               name: '电流 (mA)',
               nameLocation: 'end',
-              nameGap: 12,
+              nameGap: 18,
               nameTextStyle: { fontSize: 10 },
               position: 'right',
               offset: yOffI,
               min: 0,
               max: iTop,
+              splitNumber: 5,
               axisLine: { show: true, lineStyle: { color: '#ef6c00' } },
               axisLabel: {
                 hideOverlap: true,
@@ -3084,12 +3361,13 @@
               type: 'value',
               name: '功率 (W)',
               nameLocation: 'end',
-              nameGap: 12,
+              nameGap: 18,
               nameTextStyle: { fontSize: 10 },
               position: 'right',
               offset: yOffP,
               min: 0,
               max: pTop,
+              splitNumber: 5,
               axisLine: { show: true, lineStyle: { color: '#c62828' } },
               axisLabel: {
                 hideOverlap: true,
@@ -3198,8 +3476,10 @@
             outPerformanceCurveChartInstances.push(null);
             continue;
           }
+          var outer = el.closest ? el.closest('.motor-curve-chart-outer') : null;
           var ch = echarts.init(el);
           outPerformanceCurveChartInstances.push(ch);
+          wireEchartsCornerResize(outer, ch);
           updateOutPerformanceCurveChart(ci);
         }
       }
@@ -3211,28 +3491,39 @@
       }
 
       /**
-       * 由支路「主动/从动齿材料」下拉得到示范用许用应力（MPa）；正式设计须以手册/试验为准。
-       * 删除原「本条支路共用」手填 σ 框后，安全系数 S = σ<sub>lim</sub> / σ<sub>calc</sub> 完全由此表驱动。
+       * 材料力学与许用（示范值）：E、ν 用于 ISO 6336 思路下的配对弹性系数 Z<sub>E</sub>；金属许用参考钢制齿轮常规范围，塑料显著偏低。
+       * 正式签核须以试验、供应商数据与完整 ISO 6336 / 塑料齿轮专用标准为准。
        */
-      function lookupGearMaterialStressMPa(materialLabel) {
+      function lookupGearMaterialProps(materialLabel) {
         if (!materialLabel || String(materialLabel).trim() === '') {
-          return { sigmaHlim: null, sigmaFlim: null };
+          return { sigmaHlim: null, sigmaFlim: null, E: null, nu: null, family: null };
         }
         var M = {
-          '40Cr 调质': { sigmaHlim: 720, sigmaFlim: 580 },
-          '45 钢': { sigmaHlim: 550, sigmaFlim: 400 },
-          '20CrMnTi 渗碳淬火': { sigmaHlim: 1200, sigmaFlim: 850 },
-          'GCr15': { sigmaHlim: 680, sigmaFlim: 500 },
-          '锻铝合金': { sigmaHlim: 220, sigmaFlim: 180 },
-          '黄铜': { sigmaHlim: 300, sigmaFlim: 130 },
-          'POM': { sigmaHlim: 48, sigmaFlim: 42 },
-          'PA66 加纤': { sigmaHlim: 85, sigmaFlim: 70 },
-          '粉末冶金': { sigmaHlim: 380, sigmaFlim: 280 },
-          '其它（线下注明）': { sigmaHlim: null, sigmaFlim: null }
+          '40Cr 调质': { sigmaHlim: 720, sigmaFlim: 580, E: 206000, nu: 0.3, family: 'steel' },
+          '45 钢': { sigmaHlim: 550, sigmaFlim: 400, E: 206000, nu: 0.3, family: 'steel' },
+          '20CrMnTi 渗碳淬火': { sigmaHlim: 1200, sigmaFlim: 850, E: 206000, nu: 0.3, family: 'steel' },
+          'GCr15': { sigmaHlim: 680, sigmaFlim: 500, E: 206000, nu: 0.3, family: 'steel' },
+          '锻铝合金': { sigmaHlim: 220, sigmaFlim: 180, E: 70000, nu: 0.33, family: 'metal' },
+          '黄铜': { sigmaHlim: 300, sigmaFlim: 130, E: 100000, nu: 0.35, family: 'metal' },
+          'POM': { sigmaHlim: 48, sigmaFlim: 42, E: 2900, nu: 0.38, family: 'plastic' },
+          'PA66 加纤': { sigmaHlim: 85, sigmaFlim: 70, E: 5500, nu: 0.35, family: 'plastic' },
+          '粉末冶金': { sigmaHlim: 380, sigmaFlim: 280, E: 170000, nu: 0.28, family: 'metal' },
+          '其它（线下注明）': { sigmaHlim: null, sigmaFlim: null, E: null, nu: null, family: null }
         };
         return M[materialLabel]
-          ? { sigmaHlim: M[materialLabel].sigmaHlim, sigmaFlim: M[materialLabel].sigmaFlim }
-          : { sigmaHlim: null, sigmaFlim: null };
+          ? {
+              sigmaHlim: M[materialLabel].sigmaHlim,
+              sigmaFlim: M[materialLabel].sigmaFlim,
+              E: M[materialLabel].E,
+              nu: M[materialLabel].nu,
+              family: M[materialLabel].family
+            }
+          : { sigmaHlim: null, sigmaFlim: null, E: null, nu: null, family: null };
+      }
+
+      function lookupGearMaterialStressMPa(materialLabel) {
+        var p = lookupGearMaterialProps(materialLabel);
+        return { sigmaHlim: p.sigmaHlim, sigmaFlim: p.sigmaFlim };
       }
 
       function readGearBranchMaterialLimits(branchIdx) {
@@ -3242,6 +3533,159 @@
           pinion: lookupGearMaterialStressMPa(mp && mp.value ? mp.value : ''),
           wheel: lookupGearMaterialStressMPa(mw && mw.value ? mw.value : '')
         };
+      }
+
+      /** 与 readGearBranchMaterialLimits 相同支路，含 E、ν（用于 Z<sub>E</sub>） */
+      function readGearBranchMaterialProps(branchIdx) {
+        var mp = document.getElementById('gear-b' + branchIdx + '-material-pinion');
+        var mw = document.getElementById('gear-b' + branchIdx + '-material-wheel');
+        return {
+          pinion: lookupGearMaterialProps(mp && mp.value ? mp.value : ''),
+          wheel: lookupGearMaterialProps(mw && mw.value ? mw.value : '')
+        };
+      }
+
+      /** ISO 6336 弹性系数 Z<sub>E</sub>（√(N/mm²)），由配对材料 E、ν 计算；缺省时按钢对钢 189.8 */
+      function zeContactCoefficientMPa(E1, nu1, E2, nu2) {
+        if (
+          E1 == null ||
+          E2 == null ||
+          nu1 == null ||
+          nu2 == null ||
+          !isFinite(E1) ||
+          !isFinite(E2) ||
+          E1 <= 0 ||
+          E2 <= 0
+        ) {
+          return 189.8;
+        }
+        var s = (1 - nu1 * nu1) / E1 + (1 - nu2 * nu2) / E2;
+        if (!isFinite(s) || s <= 0) return 189.8;
+        return Math.sqrt(1 / (Math.PI * s));
+      }
+
+      /** 渐开线函数 inv(α)=tan α−α（α 弧度）的反算：牛顿迭代 */
+      function involuteAngleFromInv(invVal) {
+        if (!isFinite(invVal)) return null;
+        var x = Math.pow(Math.max(0, invVal) * 3, 1 / 3);
+        if (invVal > 0.2) x = 0.85;
+        var k;
+        for (k = 0; k < 45; k++) {
+          var f = Math.tan(x) - x - invVal;
+          if (Math.abs(f) < 1e-14) break;
+          var fp = Math.tan(x) * Math.tan(x);
+          if (!isFinite(fp) || fp < 1e-16) break;
+          x -= f / fp;
+          if (x < 0.001) x = 0.001;
+          if (x > Math.PI / 2 - 0.001) x = Math.PI / 2 - 0.001;
+        }
+        return x;
+      }
+
+      /**
+       * 圆柱级渐开线几何：法向模数 m<sub>n</sub>、齿数、螺旋角 β、法向压力角 α<sub>n</sub>、变位 x₁/x₂；
+       * 工作啮合角 α<sub>wt</sub> 由 inv(α<sub>wt</sub>)=inv(α<sub>t</sub>)+2(x₁+x₂)/(z₁+z₂)·tan α<sub>n</sub>；
+       * 中心距 a<sub>w</sub>=a·cos α<sub>t</sub>/cos α<sub>wt</sub>（a 为参考中心距）。
+       * options.ignoreManualForDisplay：仅用于「自动中心距」只读框，不采纳手动框。
+       */
+      function computeCylindricalInvoluteGeometry(branchIdx, stageIdx, options) {
+        var ignoreManual = options && options.ignoreManualForDisplay;
+        var p = 'gear-b' + branchIdx + '-s' + stageIdx;
+        var z1 = readInputFloatById(p + '-z1');
+        var z2 = readInputFloatById(p + '-z2');
+        var mn = readInputFloatById(p + '-mn');
+        var betaDeg = readInputFloatById(p + '-beta');
+        var alphaDeg = readInputFloatById(p + '-alpha');
+        var x1 = readInputFloatById(p + '-x1');
+        var x2 = readInputFloatById(p + '-x2');
+        var aManual = readInputFloatById(p + '-a-manual');
+        if (betaDeg === null) betaDeg = 0;
+        if (alphaDeg === null) alphaDeg = 20;
+        if (x1 === null) x1 = 0;
+        if (x2 === null) x2 = 0;
+        if (z1 === null || z2 === null || mn === null || z1 <= 0 || z2 <= 0 || mn <= 0) return null;
+        var betaRad = (betaDeg * Math.PI) / 180;
+        var alphaNRad = (alphaDeg * Math.PI) / 180;
+        var cosB = Math.cos(betaRad);
+        if (Math.abs(cosB) < 1e-12) return null;
+        var alphaTRad = Math.atan(Math.tan(alphaNRad) / cosB);
+        var invAlphaT = Math.tan(alphaTRad) - alphaTRad;
+        var sumZ = z1 + z2;
+        var invTarget = invAlphaT + (2 * (x1 + x2)) / sumZ * Math.tan(alphaNRad);
+        var alphaWtRad = involuteAngleFromInv(invTarget);
+        if (alphaWtRad === null || !isFinite(alphaWtRad)) return null;
+        var aRef = (mn * sumZ) / (2 * cosB);
+        var aW = (aRef * Math.cos(alphaTRad)) / Math.cos(alphaWtRad);
+        if (!ignoreManual && aManual !== null && aManual > 0 && isFinite(aManual)) {
+          aW = aManual;
+          var cosWt = (aRef / aW) * Math.cos(alphaTRad);
+          cosWt = Math.max(-1, Math.min(1, cosWt));
+          alphaWtRad = Math.acos(cosWt);
+        }
+        var dW1 = (2 * aW * z1) / sumZ;
+        var dW2 = (2 * aW * z2) / sumZ;
+        var u = z2 / z1;
+        var sinBetaB = Math.sin(betaRad) * Math.cos(alphaNRad);
+        var betaBRad = Math.asin(Math.max(-1, Math.min(1, sinBetaB)));
+        return {
+          aW: aW,
+          aRef: aRef,
+          alphaWtRad: alphaWtRad,
+          alphaTRad: alphaTRad,
+          alphaNRad: alphaNRad,
+          betaRad: betaRad,
+          betaBRad: betaBRad,
+          dW1: dW1,
+          dW2: dW2,
+          u: u,
+          mn: mn,
+          z1: z1,
+          z2: z2,
+          b: null
+        };
+      }
+
+      /** 寿命校核用参考转速（r/min）：优先空载 n₀，否则最高效率点转速，缺省 1500 */
+      function readMotorBranchReferenceRpm(branchIdx) {
+        var n0 = readMotorBranchNoLoadSpeedRpm(branchIdx);
+        var ne = readInputFloatById('motor-branch-' + branchIdx + '-eta-speed');
+        if (n0 !== null && n0 > 0 && isFinite(n0)) return n0;
+        if (ne !== null && ne > 0 && isFinite(ne)) return ne;
+        return 1500;
+      }
+
+      /** 第 stageIdx 级之前各级传动比连乘（用于推算该级啮合小轮转速） */
+      function cumulativeRatioBeforeStage(branchIdx, stageIdx) {
+        var prod = 1;
+        var s;
+        for (s = 1; s < stageIdx; s++) {
+          var sr = computeStageRatio(branchIdx, s);
+          if (sr.i !== null && isFinite(sr.i) && sr.i > 0) prod *= sr.i;
+        }
+        return prod;
+      }
+
+      /**
+       * 产品设计寿命 L<sub>h</sub> → 该级小轮累计啮合周次 N_req = L<sub>h</sub>×60×n<sub>pinion</sub>；
+       * 相对参考 N<sub>ref</sub>=10<sup>7</sup> 折减许用：接触 Z<sub>N</sub>、弯曲 Y<sub>N</sub>（ISO 思路简化，指数分别 1/6、1/10）。
+       */
+      function computeGearLifeFactorsForStage(branchIdx, stageIdx) {
+        var lifeH = readInputFloatById('gear-b' + branchIdx + '-life-hours');
+        if (lifeH === null || lifeH <= 0 || !isFinite(lifeH)) {
+          return { Nreq: null, zNContact: 1, zNBend: 1, nPinion: null };
+        }
+        var nMotor = readMotorBranchRatedSpeedRpm(branchIdx);
+        var cum = cumulativeRatioBeforeStage(branchIdx, stageIdx);
+        if (!isFinite(cum) || cum <= 0) cum = 1;
+        var nPinion = nMotor / cum;
+        if (!isFinite(nPinion) || nPinion <= 0) nPinion = nMotor;
+        var Nreq = lifeH * 60 * nPinion;
+        var Nref = 1e7;
+        var zNContact = Nreq <= Nref ? 1 : Math.pow(Nref / Nreq, 1 / 6);
+        var zNBend = Nreq <= Nref ? 1 : Math.pow(Nref / Nreq, 1 / 10);
+        zNContact = Math.max(0.2, Math.min(1, zNContact));
+        zNBend = Math.max(0.2, Math.min(1, zNBend));
+        return { Nreq: Nreq, zNContact: zNContact, zNBend: zNBend, nPinion: nPinion };
       }
 
       function safeStressRatio(limMPa, sigmaMPa) {
@@ -3273,41 +3717,82 @@
       }
 
       /**
-       * 圆柱外啮合接触/弯曲应力极简估算（ISO 6336 完整计算需 K、ZH、ZE、ZB 等多项，此处为入门向演示）。
-       * T：该级主动轮所在轴扭矩 (N·m)；d1、Ft 单位 mm / N。
-       * 主动/从动齿弯曲应力分别用 z₁、z₂ 估 Y<sub>Fa</sub>；接触应力共用 σ<sub>H</sub>，许用分别来自材料选型。
+       * 圆柱外啮合：ISO 6336 **简化**。
+       * **齿面**：σ<sub>H</sub>、S<sub>H</sub> 由 **额定扭矩** T<sub>额</sub>（效率点）与各级 η 链传入的输入扭矩算 F<sub>t</sub>；
+       * **齿根**：σ<sub>F</sub>、S<sub>F</sub> 由 **堵转扭矩** T<sub>堵</sub> 链传入。
+       * 寿命周次 N<sub>req</sub> 用 **额定转速** 推算该级小轮转速（与左侧「产品设计寿命」一致）。
        */
-      function cylindricalContactBending(branchIdx, stageIdx, T_Nm) {
-        if (T_Nm === null || T_Nm <= 0) return null;
+      function cylindricalContactBending(branchIdx, stageIdx, T_contact_Nm, T_bend_Nm) {
         var p = 'gear-b' + branchIdx + '-s' + stageIdx;
-        var z1 = readInputFloatById(p + '-z1');
-        var z2 = readInputFloatById(p + '-z2');
-        var mn = readInputFloatById(p + '-mn');
-        var beta = readInputFloatById(p + '-beta');
         var b1 = readInputFloatById(p + '-b1');
         var b2 = readInputFloatById(p + '-b2');
-        if (z1 === null || z2 === null || mn === null || b1 === null || b2 === null) return null;
-        if (z1 <= 0 || z2 <= 0 || mn <= 0) return null;
+        if (b1 === null || b2 === null || b1 <= 0 || b2 <= 0) return null;
+        var geom = computeCylindricalInvoluteGeometry(branchIdx, stageIdx, {});
+        if (!geom) return null;
         var b = Math.min(b1, b2);
-        var betaRad = ((beta === null ? 0 : beta) * Math.PI) / 180;
-        var d1 = (mn * z1) / Math.cos(betaRad);
-        var u = z2 / z1;
-        var Ft = (2000 * T_Nm) / d1;
-        var ZE = 189.8;
-        var sigmaH = ZE * Math.sqrt(Math.abs((Ft / (b * d1)) * ((u + 1) / u)));
-        var sigmaF1 = (Ft / (b * mn)) * approxYFa(z1) * 1.58;
-        var sigmaF2 = (Ft / (b * mn)) * approxYFa(z2) * 1.58;
+        var u = geom.u;
+        var dW1 = geom.dW1;
+        var mn = geom.mn;
+        var betaDeg = readInputFloatById(p + '-beta');
+        if (betaDeg === null) betaDeg = 0;
+        var hasContact = T_contact_Nm !== null && T_contact_Nm > 0 && isFinite(T_contact_Nm);
+        var hasBend = T_bend_Nm !== null && T_bend_Nm > 0 && isFinite(T_bend_Nm);
+        if (!hasContact && !hasBend) return null;
 
-        var lim = readGearBranchMaterialLimits(branchIdx);
-        var sHlim1 = lim.pinion.sigmaHlim;
-        var sHlim2 = lim.wheel.sigmaHlim;
-        var sFlim1 = lim.pinion.sigmaFlim;
-        var sFlim2 = lim.wheel.sigmaFlim;
+        var mat = readGearBranchMaterialProps(branchIdx);
+        var E1 = mat.pinion.E;
+        var E2 = mat.wheel.E;
+        var nu1 = mat.pinion.nu;
+        var nu2 = mat.wheel.nu;
+        var ZE = zeContactCoefficientMPa(E1, nu1, E2, nu2);
+        var alphaWt = geom.alphaWtRad;
+        var sin2a = Math.sin(2 * alphaWt);
+        if (!isFinite(sin2a) || Math.abs(sin2a) < 1e-12) return null;
+        var ZH = Math.sqrt((2 / sin2a) * (u / (u + 1)));
+        var betaRad = geom.betaRad;
+        var Zbeta = Math.sqrt(1 / Math.max(0.2, Math.cos(betaRad)));
 
-        var SH1 = safeStressRatio(sHlim1, sigmaH);
-        var SH2 = safeStressRatio(sHlim2, sigmaH);
-        var SF1 = safeStressRatio(sFlim1, sigmaF1);
-        var SF2 = safeStressRatio(sFlim2, sigmaF2);
+        var sigmaH = null;
+        if (hasContact) {
+          var FtH = (2000 * T_contact_Nm) / dW1;
+          var rootH = Math.abs((FtH / (b * dW1)) * ((u + 1) / u));
+          if (rootH > 0) {
+            sigmaH = ZE * ZH * Zbeta * Math.sqrt(rootH);
+          }
+        }
+
+        var YbetaF =
+          betaDeg >= 0 ? Math.max(0.7, 1 - betaDeg / 120) : Math.max(0.7, 1 + betaDeg / 120);
+        var sigmaF1 = null;
+        var sigmaF2 = null;
+        if (hasBend) {
+          var FtF = (2000 * T_bend_Nm) / dW1;
+          sigmaF1 = (FtF / (b * mn)) * approxYFa(geom.z1) * YbetaF * 1.58;
+          sigmaF2 = (FtF / (b * mn)) * approxYFa(geom.z2) * YbetaF * 1.58;
+        }
+
+        var life = computeGearLifeFactorsForStage(branchIdx, stageIdx);
+        var sHlim1 =
+          mat.pinion.sigmaHlim != null && isFinite(mat.pinion.sigmaHlim)
+            ? mat.pinion.sigmaHlim * life.zNContact
+            : null;
+        var sHlim2 =
+          mat.wheel.sigmaHlim != null && isFinite(mat.wheel.sigmaHlim)
+            ? mat.wheel.sigmaHlim * life.zNContact
+            : null;
+        var sFlim1 =
+          mat.pinion.sigmaFlim != null && isFinite(mat.pinion.sigmaFlim)
+            ? mat.pinion.sigmaFlim * life.zNBend
+            : null;
+        var sFlim2 =
+          mat.wheel.sigmaFlim != null && isFinite(mat.wheel.sigmaFlim)
+            ? mat.wheel.sigmaFlim * life.zNBend
+            : null;
+
+        var SH1 = sigmaH !== null ? safeStressRatio(sHlim1, sigmaH) : null;
+        var SH2 = sigmaH !== null ? safeStressRatio(sHlim2, sigmaH) : null;
+        var SF1 = sigmaF1 !== null ? safeStressRatio(sFlim1, sigmaF1) : null;
+        var SF2 = sigmaF2 !== null ? safeStressRatio(sFlim2, sigmaF2) : null;
 
         var passPinion = gearPassJudgement(SH1, SF1);
         var passWheel = gearPassJudgement(SH2, SF2);
@@ -3322,18 +3807,22 @@
           SF2: SF2,
           passPinion: passPinion,
           passWheel: passWheel,
-          d1: d1,
-          Ft: Ft,
-          u: u
+          d1: dW1,
+          u: u,
+          ZE: ZE,
+          aW: geom.aW,
+          lifeNreq: life.Nreq,
+          lifeZN: life.zNContact,
+          lifeYN: life.zNBend,
+          lifeNpinion: life.nPinion
         };
       }
 
       /**
        * 行星太阳-行星啮合近似成圆柱对（保守向演示）。
-       * 侧1=太阳轮材料、侧2=齿圈材料（与界面「主动/从动齿材料」对应）；弯曲分别取 z<sub>s</sub>、z<sub>r</sub>。
+       * T_contact：额定扭矩链；T_bend：堵转扭矩链。
        */
-      function planetaryApproxStrength(branchIdx, stageIdx, T_sun_Nm) {
-        if (T_sun_Nm === null || T_sun_Nm <= 0) return null;
+      function planetaryApproxStrength(branchIdx, stageIdx, T_contact_Nm, T_bend_Nm) {
         var p = 'gear-b' + branchIdx + '-s' + stageIdx;
         var zs = readInputFloatById(p + '-zs');
         var zr = readInputFloatById(p + '-zr');
@@ -3342,24 +3831,56 @@
         var b = readInputFloatById(p + '-b-pl');
         if (zs === null || zr === null || zp === null || mn === null || b === null) return null;
         if (zs <= 0 || zr <= 0 || zp <= 0 || mn <= 0 || b <= 0) return null;
+        var hasContact = T_contact_Nm !== null && T_contact_Nm > 0 && isFinite(T_contact_Nm);
+        var hasBend = T_bend_Nm !== null && T_bend_Nm > 0 && isFinite(T_bend_Nm);
+        if (!hasContact && !hasBend) return null;
         var d1 = mn * zs;
         var u = zp / zs;
-        var Ft = (2000 * T_sun_Nm) / d1;
-        var ZE = 189.8;
-        var sigmaH = ZE * Math.sqrt(Math.abs((Ft / (b * d1)) * ((u + 1) / u)));
-        var sigmaF_sun = (Ft / (b * mn)) * approxYFa(zs) * 1.58;
-        var sigmaF_ring = (Ft / (b * mn)) * approxYFa(zr) * 1.58;
+        var limP = readGearBranchMaterialProps(branchIdx);
+        var ZE = zeContactCoefficientMPa(
+          limP.pinion.E,
+          limP.pinion.nu,
+          limP.wheel.E,
+          limP.wheel.nu
+        );
+        var sigmaH = null;
+        if (hasContact) {
+          var FtH = (2000 * T_contact_Nm) / d1;
+          var rootH = Math.abs((FtH / (b * d1)) * ((u + 1) / u));
+          if (rootH > 0) {
+            sigmaH = ZE * Math.sqrt(rootH);
+          }
+        }
+        var sigmaF_sun = null;
+        var sigmaF_ring = null;
+        if (hasBend) {
+          var FtF = (2000 * T_bend_Nm) / d1;
+          sigmaF_sun = (FtF / (b * mn)) * approxYFa(zs) * 1.58;
+          sigmaF_ring = (FtF / (b * mn)) * approxYFa(zr) * 1.58;
+        }
 
-        var lim = readGearBranchMaterialLimits(branchIdx);
-        var sHlim1 = lim.pinion.sigmaHlim;
-        var sHlim2 = lim.wheel.sigmaHlim;
-        var sFlim1 = lim.pinion.sigmaFlim;
-        var sFlim2 = lim.wheel.sigmaFlim;
+        var life = computeGearLifeFactorsForStage(branchIdx, stageIdx);
+        var sHlim1 =
+          limP.pinion.sigmaHlim != null && isFinite(limP.pinion.sigmaHlim)
+            ? limP.pinion.sigmaHlim * life.zNContact
+            : null;
+        var sHlim2 =
+          limP.wheel.sigmaHlim != null && isFinite(limP.wheel.sigmaHlim)
+            ? limP.wheel.sigmaHlim * life.zNContact
+            : null;
+        var sFlim1 =
+          limP.pinion.sigmaFlim != null && isFinite(limP.pinion.sigmaFlim)
+            ? limP.pinion.sigmaFlim * life.zNBend
+            : null;
+        var sFlim2 =
+          limP.wheel.sigmaFlim != null && isFinite(limP.wheel.sigmaFlim)
+            ? limP.wheel.sigmaFlim * life.zNBend
+            : null;
 
-        var SH1 = safeStressRatio(sHlim1, sigmaH);
-        var SH2 = safeStressRatio(sHlim2, sigmaH);
-        var SF1 = safeStressRatio(sFlim1, sigmaF_sun);
-        var SF2 = safeStressRatio(sFlim2, sigmaF_ring);
+        var SH1 = sigmaH !== null ? safeStressRatio(sHlim1, sigmaH) : null;
+        var SH2 = sigmaH !== null ? safeStressRatio(sHlim2, sigmaH) : null;
+        var SF1 = sigmaF_sun !== null ? safeStressRatio(sFlim1, sigmaF_sun) : null;
+        var SF2 = sigmaF_ring !== null ? safeStressRatio(sFlim2, sigmaF_ring) : null;
 
         var passPinion = gearPassJudgement(SH1, SF1);
         var passWheel = gearPassJudgement(SH2, SF2);
@@ -3374,7 +3895,10 @@
           SF2: SF2,
           passPinion: passPinion,
           passWheel: passWheel,
-          note: '太阳-行星啮合近似'
+          note: '太阳-行星近似·ZE',
+          lifeNreq: life.Nreq,
+          lifeZN: life.zNContact,
+          lifeYN: life.zNBend
         };
       }
 
@@ -3540,9 +4064,12 @@
             '</tbody></table>' +
             '<div class="motor-curve-wrap">' +
             '<div class="motor-curve-title">关节输出端性能曲线（与左侧电机支路曲线同一模型；横轴输出扭矩 g·cm，折合 i<sub>总</sub>、η<sub>sys</sub>；η 为 P<sub>出</sub>/(V·I)，电流仍为电机侧）</div>' +
+            '<div class="motor-curve-chart-outer">' +
             '<div class="motor-curve-chart" id="out-performance-dof-' +
             dof +
             '-curve"></div>' +
+            '<div class="motor-curve-resize-handle" title="拖动右下角调整曲线图区域大小" aria-label="拖动右下角调整曲线图区域大小"></div>' +
+            '</div>' +
             '<p class="motor-curve-note">曲线数据与上方表格一致：转速、扭矩、输出功率在输出轴上；V、I 为电机供电。传动比未齐或电机参数不足时不显示曲线。</p>' +
             '</div>';
           if (ratioErrs.length) {
@@ -3551,12 +4078,13 @@
           perfHtml += '</div>';
 
           /*
-            强度链扭矩传递：
-            · Tcum 初值 = readGearBranchStrengthTinNm（与同序号电机堵转一致），对应第 1 级主动轴；
-            · 每级校核后 Tcum *= i * η<sub>本级</sub>，η<sub>本级</sub> 为该级四分项乘积（与性能表链效率连乘规则一致）。
-            · 下方首表仅回显左侧「材料/寿命」与 T_in，不参与公式，避免误解为新的扭矩来源。
+            强度链扭矩传递（两级）：
+            · **堵转链** T<sub>堵</sub>：初值 = 同序号电机堵转；逐级 × i × η<sub>本</sub> → 用于 **齿根** σ<sub>F</sub>、S<sub>F</sub>。
+            · **额定链** T<sub>额</sub>：初值 = 同序号电机「最高效率点」额定扭矩；逐级 × i × η<sub>本</sub> → 用于 **齿面** σ<sub>H</sub>、S<sub>H</sub>。
+            · 寿命周次 n<sub>小轮</sub> 由 **额定转速**（效率点优先）与传动比分摊。
           */
-          var Tcum = readGearBranchStrengthTinNm(dof);
+          var Tstall = readGearBranchStrengthTinNm(dof);
+          var Trated = readMotorBranchRatedTorqueNm(dof);
           var gbPre = 'gear-b' + dof + '-';
           var elMatPinion = document.getElementById(gbPre + 'material-pinion');
           var elMatWheel = document.getElementById(gbPre + 'material-wheel');
@@ -3567,18 +4095,28 @@
           var lifeHVal = readInputFloatById(gbPre + 'life-hours');
           var lifeDisp =
             lifeHVal !== null && lifeHVal >= 0 ? fmtNum(lifeHVal, 0) + ' h' : '—';
-          var tinMetaDisp =
-            Tcum !== null && Tcum > 0 ? fmtNum(Tcum, 4) + ' N·m' : '—';
+          var tinStallMeta =
+            Tstall !== null && Tstall > 0 ? fmtNum(Tstall, 4) + ' N·m' : '—';
+          var tinRatedMeta =
+            Trated !== null && Trated > 0 ? fmtNum(Trated, 4) + ' N·m' : '—';
+          var nRatedRpm = readMotorBranchRatedSpeedRpm(dof);
+          var nRatedStr =
+            nRatedRpm !== null && nRatedRpm > 0 ? fmtNum(nRatedRpm, 0) + ' r/min' : '—';
 
           strHtml +=
             '<div class="out-dof-block"><h4>关节自由度 ' +
             (dof + 1) +
             ' · 强度（估算）</h4>' +
             '<table class="out-result-table" style="margin-bottom:10px"><tbody>' +
-            '<tr><th>项目</th><th>数值 / 选型（来自左侧齿轮支路）</th></tr>' +
-            '<tr><td>强度校核 T<sub>in</sub>（同序号电机支路堵转扭矩）</td><td>' +
-            tinMetaDisp +
+            '<tr><th>项目</th><th>数值 / 选型（来自左侧）</th></tr>' +
+            '<tr><td>齿根校核输入（堵转扭矩，电机支路）</td><td>' +
+            tinStallMeta +
             '</td></tr>' +
+            '<tr><td>齿面校核输入（额定扭矩 / 额定转速）</td><td>' +
+            tinRatedMeta +
+            '；n = ' +
+            nRatedStr +
+            '（效率点扭矩/转速优先）</td></tr>' +
             '<tr><td>主动齿材料（选型）</td><td>' +
             matPinionDisp +
             '</td></tr>' +
@@ -3588,8 +4126,13 @@
             '<tr><td>产品设计寿命时长</td><td>' +
             lifeDisp +
             '</td></tr>' +
+            '<tr><td>寿命与许用折减</td><td>' +
+            (lifeHVal !== null && lifeHVal > 0 && isFinite(lifeHVal)
+              ? 'N<sub>req</sub>=L<sub>h</sub>×60×n<sub>小轮</sub>，n 由<strong>额定转速</strong>与各级传动比分摊；σ<sub>H lim</sub>×Z<sub>N</sub>、σ<sub>F lim</sub>×Y<sub>N</sub>'
+              : '未填寿命时 Z<sub>N</sub>=Y<sub>N</sub>=1') +
+            '</td></tr>' +
             '</tbody></table>' +
-            '<table class="out-result-table"><thead><tr><th>级</th><th>T<sub>in</sub><br>(N·m)</th><th>T<sub>out</sub><br>(N·m)</th><th>类型</th><th>i</th><th>σ<sub>H</sub></th><th>S<sub>H</sub>主</th><th>S<sub>H</sub>从</th><th>σ<sub>F</sub>主</th><th>σ<sub>F</sub>从</th><th>S<sub>F</sub>主</th><th>S<sub>F</sub>从</th><th>主动齿</th><th>从动齿</th><th>说明</th></tr></thead><tbody>';
+            '<table class="out-result-table"><thead><tr><th>级</th><th>额T<sub>in</sub><br>(N·m)</th><th>额T<sub>out</sub><br>(N·m)</th><th>堵T<sub>in</sub><br>(N·m)</th><th>堵T<sub>out</sub><br>(N·m)</th><th>类型</th><th>i</th><th>σ<sub>H</sub><br>(MPa)</th><th>齿面强度安全系数 S<sub>H</sub><br>（主动）</th><th>齿面强度安全系数 S<sub>H</sub><br>（从动）</th><th>σ<sub>F</sub>主<br>(MPa)</th><th>σ<sub>F</sub>从<br>(MPa)</th><th>齿根强度安全系数 S<sub>F</sub><br>（主动）</th><th>齿根强度安全系数 S<sub>F</sub><br>（从动）</th><th>主动齿</th><th>从动齿</th><th>说明</th></tr></thead><tbody>';
 
           for (s = 1; s <= kSt; s++) {
             var sr2 = computeStageRatio(dof, s);
@@ -3598,17 +4141,22 @@
             var typeLabel = typeEl2 ? typeEl2.value : '—';
             var rowNote = '';
             var etaSt = computeStageEtaDecimal(dof, s);
-            var tinRowStr = Tcum !== null && Tcum > 0 ? fmtNum(Tcum, 4) : '—';
-            var toutRowStr = '—';
+            var tinRatedStr = Trated !== null && Trated > 0 ? fmtNum(Trated, 4) : '—';
+            var toutRatedStr = '—';
+            var tinStallStr = Tstall !== null && Tstall > 0 ? fmtNum(Tstall, 4) : '—';
+            var toutStallStr = '—';
             if (
-              Tcum !== null &&
-              Tcum > 0 &&
               sr2.i !== null &&
               isFinite(sr2.i) &&
               sr2.i > 0 &&
               isFinite(etaSt)
             ) {
-              toutRowStr = fmtNum(Tcum * sr2.i * etaSt, 4);
+              if (Trated !== null && Trated > 0) {
+                toutRatedStr = fmtNum(Trated * sr2.i * etaSt, 4);
+              }
+              if (Tstall !== null && Tstall > 0) {
+                toutStallStr = fmtNum(Tstall * sr2.i * etaSt, 4);
+              }
             }
             var sigmaH = '—';
             var sigmaF1 = '—';
@@ -3620,27 +4168,58 @@
             var passP = '—';
             var passW = '—';
 
-            if (Tcum !== null && Tcum > 0 && sr2.i !== null) {
+            var canStrength =
+              sr2.i !== null &&
+              ((Tstall !== null && Tstall > 0) || (Trated !== null && Trated > 0));
+            if (canStrength) {
               if (cat === 'cylindrical') {
-                var c1 = cylindricalContactBending(dof, s, Tcum);
+                var c1 = cylindricalContactBending(dof, s, Trated, Tstall);
                 if (c1) {
-                  sigmaH = fmtNum(c1.sigmaH, 1);
-                  sigmaF1 = fmtNum(c1.sigmaF1, 1);
-                  sigmaF2 = fmtNum(c1.sigmaF2, 1);
+                  sigmaH =
+                    c1.sigmaH !== null && c1.sigmaH !== undefined
+                      ? fmtNum(c1.sigmaH, 1)
+                      : '—';
+                  sigmaF1 =
+                    c1.sigmaF1 !== null && c1.sigmaF1 !== undefined
+                      ? fmtNum(c1.sigmaF1, 1)
+                      : '—';
+                  sigmaF2 =
+                    c1.sigmaF2 !== null && c1.sigmaF2 !== undefined
+                      ? fmtNum(c1.sigmaF2, 1)
+                      : '—';
                   SH1 = c1.SH1 != null ? fmtNum(c1.SH1, 2) : '—';
                   SH2 = c1.SH2 != null ? fmtNum(c1.SH2, 2) : '—';
                   SF1 = c1.SF1 != null ? fmtNum(c1.SF1, 2) : '—';
                   SF2 = c1.SF2 != null ? fmtNum(c1.SF2, 2) : '—';
                   passP = passJudgementText(c1.passPinion);
                   passW = passJudgementText(c1.passWheel);
-                  rowNote = '圆柱简化';
+                  rowNote = 'ISO6336·额/堵';
+                  if (c1.lifeNreq != null && isFinite(c1.lifeNreq) && c1.lifeNreq > 0) {
+                    rowNote +=
+                      '·Z_N' +
+                      fmtNum(c1.lifeZN, 2) +
+                      '·Y_N' +
+                      fmtNum(c1.lifeYN, 2) +
+                      '·N_req' +
+                      fmtNum(c1.lifeNreq / 1e6, 2) +
+                      '×10^6';
+                  }
                 }
               } else if (cat === 'planetary') {
-                var c2 = planetaryApproxStrength(dof, s, Tcum);
+                var c2 = planetaryApproxStrength(dof, s, Trated, Tstall);
                 if (c2) {
-                  sigmaH = fmtNum(c2.sigmaH, 1);
-                  sigmaF1 = fmtNum(c2.sigmaF1, 1);
-                  sigmaF2 = fmtNum(c2.sigmaF2, 1);
+                  sigmaH =
+                    c2.sigmaH !== null && c2.sigmaH !== undefined
+                      ? fmtNum(c2.sigmaH, 1)
+                      : '—';
+                  sigmaF1 =
+                    c2.sigmaF1 !== null && c2.sigmaF1 !== undefined
+                      ? fmtNum(c2.sigmaF1, 1)
+                      : '—';
+                  sigmaF2 =
+                    c2.sigmaF2 !== null && c2.sigmaF2 !== undefined
+                      ? fmtNum(c2.sigmaF2, 1)
+                      : '—';
                   SH1 = c2.SH1 != null ? fmtNum(c2.SH1, 2) : '—';
                   SH2 = c2.SH2 != null ? fmtNum(c2.SH2, 2) : '—';
                   SF1 = c2.SF1 != null ? fmtNum(c2.SF1, 2) : '—';
@@ -3648,24 +4227,56 @@
                   passP = passJudgementText(c2.passPinion);
                   passW = passJudgementText(c2.passWheel);
                   rowNote = c2.note || '';
+                  if (c2.lifeNreq != null && isFinite(c2.lifeNreq) && c2.lifeNreq > 0) {
+                    rowNote +=
+                      '·Z_N' +
+                      fmtNum(c2.lifeZN, 2) +
+                      '·Y_N' +
+                      fmtNum(c2.lifeYN, 2) +
+                      '·N_req' +
+                      fmtNum(c2.lifeNreq / 1e6, 2) +
+                      '×10^6';
+                  }
                 }
               } else if (cat === 'worm') {
                 rowNote = '请按蜗杆传动专用标准校核接触/胶合';
               } else if (cat === 'bevel') {
                 rowNote = '请用锥齿轮当量齿轮法校核';
               }
-              Tcum = Tcum * sr2.i * etaSt;
             } else {
-              rowNote = Tcum == null || Tcum <= 0 ? '缺 T<sub>in</sub>' : sr2.err || '';
+              rowNote =
+                (Tstall == null || Tstall <= 0) && (Trated == null || Trated <= 0)
+                  ? '缺堵转/额定扭矩'
+                  : sr2.err || '';
+            }
+
+            if (sr2.i !== null && isFinite(sr2.i) && sr2.i > 0 && isFinite(etaSt)) {
+              if (Tstall !== null && Tstall > 0) {
+                Tstall = Tstall * sr2.i * etaSt;
+              } else {
+                Tstall = null;
+              }
+              if (Trated !== null && Trated > 0) {
+                Trated = Trated * sr2.i * etaSt;
+              } else {
+                Trated = null;
+              }
+            } else {
+              Tstall = null;
+              Trated = null;
             }
 
             strHtml +=
               '<tr><td>第' +
               s +
               '级</td><td>' +
-              tinRowStr +
+              tinRatedStr +
               '</td><td>' +
-              toutRowStr +
+              toutRatedStr +
+              '</td><td>' +
+              tinStallStr +
+              '</td><td>' +
+              toutStallStr +
               '</td><td>' +
               typeLabel +
               '</td><td>' +
@@ -3695,7 +4306,7 @@
 
           strHtml +=
             '</tbody></table>' +
-            '<p class="out-note">σ 为极简公式结果；S 由左侧材料选型对应许用应力（示范表）与计算应力之比得到。S&lt;1 为不合格。正式设计须以手册与试验为准。</p></div>';
+            '<p class="out-note">圆柱级：<strong>齿面</strong>以额定扭矩链+额定转速寿命；<strong>齿根</strong>以堵转扭矩链。各级均 × i × η<sub>本</sub>。σ 为 ISO 6336 <strong>简化</strong>。S&lt;1 不合格。</p></div>';
         }
 
         disposeOutPerformanceCurveCharts();
@@ -3704,7 +4315,7 @@
           perfHtml;
         initOutPerformanceCurveCharts(n);
         strEl.innerHTML =
-          '<p class="hint">圆柱/行星级给出 σ 与分侧安全系数（许用应力来自左侧材料示范表）；蜗杆、锥齿轮级见说明列。T<sub>in</sub> 为同序号电机堵转；各级 T<sub>out</sub>=T<sub>in</sub>·i·η<sub>本</sub>。材料与寿命在首表回显。</p>' +
+          '<p class="hint">圆柱/行星：<strong>额T</strong> 列为额定扭矩链（效率点），<strong>堵T</strong> 列为堵转链；σ<sub>H</sub>/S<sub>H</sub> 用额定，σ<sub>F</sub>/S<sub>F</sub> 用堵转。寿命周次用额定转速分摊。</p>' +
           strHtml;
       }
 
@@ -3713,7 +4324,7 @@
         jointRecalcTimer = setTimeout(function () {
           jointRecalcTimer = null;
           refreshJointModuleOutputs();
-        }, 320);
+        }, JOINT_RECALC_DEBOUNCE_MS);
       }
 
       /**
@@ -3777,8 +4388,9 @@
             })(tabBtns[ti]);
           }
 
-          bindGearTypeAdaptiveFields(panelsHost);
+          bindGearTypeAdaptiveFields(panelsHost, branchIdx);
           wireGearStageEtaInputs(panelsHost, branchIdx);
+          wireGearCylindricalCenterDistanceInputs(panelsHost, branchIdx);
           scheduleJointModuleRecalc();
         }
 

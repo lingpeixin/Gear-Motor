@@ -1,5 +1,9 @@
-# Cursor（本地配置，一般不入库）
-.cursor/
+# Cursor：共享 rules/skills 入库；其余本地条目仍忽略
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**
+!.cursor/skills/
+!.cursor/skills/**
 
 # OS
 Thumbs.db
@@ -8,3 +12,10 @@ Desktop.ini
 
 # Editor / IDE（按需保留或删除）
 #.vscode/
+
+# Node / Playwright
+node_modules/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/

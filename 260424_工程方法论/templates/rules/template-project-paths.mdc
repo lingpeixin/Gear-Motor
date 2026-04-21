@@ -1,0 +1,83 @@
+---
+description: 跨 OS 路径规范；禁止写死平台专属分隔符；禁止越仓访问
+alwaysApply: true
+---
+
+# 项目路径规约（template-project-paths）
+
+## 0 · 禁令
+
+- **禁止**在 JS / TS / MJS 源码里硬编码 `\\` 或 `/` 作为路径分隔符
+  - 用 `node:path` 的 `join`/`resolve` 代替
+- **禁止**写 `C:\...` 或 `/Users/...` 等绝对路径
+  - 用 `process.cwd()` / `import.meta.url` / `new URL(...)` 相对定位
+- **禁止**越出仓库根访问 (`../..` 超过 2 级，或含有 `..` 的导出路径)
+- **禁止**在代码里混合大小写的路径（Windows 不敏感，Linux 敏感，混合易翻车）
+
+## 1 · 必须
+
+### 1.1 路径操作
+
+```js
+import path from 'node:path';
+const configPath = path.join(process.cwd(), 'public', 'config', 'skills.json');
+```
+
+### 1.2 模块 URL
+
+```js
+import { fileURLToPath } from 'node:url';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+```
+
+### 1.3 仓库结构约定
+
+新项目建议以下顶层结构（按 `<PROJECT_NAME>` 调整）：
+
+```
+<PROJECT_NAME>/
+├── src/              # 源码（本手册卷三 11 层模型）
+├── scripts/          # CI 脚本
+├── tests/            # 跨模块集成/E2E
+├── docs/             # 研发文档
+├── public/           # 静态资源
+├── .cursor/          # AI 协作配置
+│   ├── rules/
+│   └── skills/
+├── package.json
+├── .gitlab-ci.yml (或 .github/workflows/ci.yml)
+└── .gitattributes
+```
+
+## 2 · 跨 OS 兼容
+
+- **换行符**：LF（见 template-encoding）
+- **文件名大小写**：全仓保持一致大小写约定（建议 kebab-case）
+- **路径长度**：Windows 有 260 字节默认上限；深度目录谨慎
+
+## 3 · Shell 命令差异
+
+### 列目录
+- PowerShell：`Get-ChildItem` / `Get-ChildItem -File -Name`
+- bash：`ls` / `ls -1`
+- 跨平台脚本用 Node：`fs.readdirSync`
+
+### 删除
+- PowerShell：`Remove-Item -Recurse -Force`
+- bash：`rm -rf`
+
+## 4 · CI 检查
+
+建议 `scripts/ci-path-check.mjs`：
+- grep 整仓是否出现硬编码 `\\\\` 或 绝对盘符路径
+- 检查 `.gitattributes` 是否正确声明二进制文件
+
+## 5 · 豁免
+
+- 已有 vendor 代码：标 `@ci-allow: vendor-legacy-path`
+- 跨平台脚本配置文件（`.bat` / `.sh`）：按需
+
+---
+
+## 本仓库对应实现
+见 **.cursor/rules/project-paths.mdc** *(Hengine 仓内文件)*。

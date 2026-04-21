@@ -1,0 +1,31 @@
+---
+description: 源码与页面文件 UTF-8 无 BOM、换行 LF；禁止 GBK 混入导致乱码
+globs:
+  - "**/*.html"
+  - "**/*.js"
+  - "**/*.mjs"
+  - "**/*.cjs"
+  - "**/*.md"
+  - "**/*.mdc"
+  - "**/*.json"
+  - "**/*.yml"
+  - "**/*.yaml"
+alwaysApply: false
+---
+
+# 编码统一（本仓库）
+
+## 禁令
+
+- 禁止提交带 BOM 的 UTF-8；禁止 GBK / UTF-16 源码
+- 禁止 CRLF（`*.bat` / `*.cmd` 豁免）
+- `<head>` 中须保留 `<meta charset="UTF-8">`（或等价）
+
+## 必须
+
+- 保存为 **UTF-8 无 BOM**，换行 **LF**
+- 文本文件末尾保留单个换行符
+
+## 依据
+
+方法论模板 *template-encoding*；与 `AGENTS.md` 中 Wiki/协作语言约定一致。

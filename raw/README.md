@@ -5,4 +5,6 @@
 - 剪藏的 Markdown、导出的笔记、PDF 转出的文本等  
 - 图片建议放在 `raw/assets/`，便于长期本地引用  
 
+本仓库中**产品单页应用**位于根目录 `index.html`（与 `raw/` 分离；说明见 `wiki/joint-module-calculator.md`）。
+
 **注意：** Agent 与自动化流程**不得修改**本目录内已有文件。需要更正时，应新增版本文件或在外部处理后再放入。

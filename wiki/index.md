@@ -7,6 +7,9 @@
 | 页面 | 摘要 |
 |------|------|
 | [[overview]] | 本 Wiki 的目的、与 `raw/` 的分工及使用方式。 |
+| [[joint-module-calculator]] | 根目录 `index.html` 单页应用：关节模组参数录入、localStorage、输出性能/强度与占位模块说明。 |
+| [[development-history]] | 基于当前前端的开发历程归纳，以及网页工程、系统工程与第一性原理的实践建议。 |
+| [[system-engineering-template]] | 可套用的系统工程开发框架：五阶段、门闩、文档骨架、周节奏与本仓库映射。 |
 
 ## 实体（示例分类，可随项目扩展）
 

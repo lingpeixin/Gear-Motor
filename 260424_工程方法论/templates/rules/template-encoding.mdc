@@ -1,0 +1,79 @@
+---
+description: 文件编码统一为 UTF-8 无 BOM、换行符 LF；禁止 GBK/UTF-16 混入导致提交乱码
+globs:
+  - "**/*.js"
+  - "**/*.ts"
+  - "**/*.mjs"
+  - "**/*.cjs"
+  - "**/*.vue"
+  - "**/*.md"
+  - "**/*.mdx"
+  - "**/*.mdc"
+  - "**/*.json"
+  - "**/*.yml"
+  - "**/*.yaml"
+alwaysApply: false
+---
+
+# 编码统一规则（template-encoding）
+
+## 0 · 禁令
+
+- 禁止提交带 BOM 的 UTF-8 文件（EF BB BF 前导字节）
+- 禁止提交 GBK / GB18030 / UTF-16 编码的文件
+- 禁止提交 CRLF 换行（全部用 LF）
+- 禁止在 commit message 里使用非 UTF-8（见 template-commit-encoding）
+
+## 1 · 必须
+
+- 所有源码文件以 **UTF-8 无 BOM** 保存
+- 换行符统一为 **LF (\n)**
+- IDE 侧开启 "show whitespace" 和 "detect BOM"
+- 文件末尾保留一个换行符（POSIX 兼容）
+
+## 2 · 设置指引
+
+### VS Code / Cursor
+```json
+{
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true
+}
+```
+
+### Git
+
+仓库根建 `.gitattributes`：
+```
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.glb binary
+```
+
+### Shell（Windows PowerShell）
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new()
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
+```
+
+## 3 · 自动检查
+
+配套的 CI 脚本应扫描：
+- 文件前三字节不得是 `EF BB BF`
+- 文件中不得出现 `\r\n`（除非 .bat / .cmd 等 Windows 专用）
+
+建议脚本：`scripts/ci-encoding-check.mjs`
+
+## 4 · 豁免
+
+以下文件**允许** CRLF / 非 UTF-8：
+- `*.bat` / `*.cmd`（Windows 批处理）
+- 第三方 vendor 目录下的既有文件（标记 `<PATH>`）
+
+---
+
+## 本仓库对应实现
+见 **.cursor/rules/encoding-utf8.mdc** *(Hengine 仓内文件)* 和 **.cursor/rules/commit-encoding.mdc** *(Hengine 仓内文件)*。

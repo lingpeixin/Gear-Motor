@@ -1,0 +1,26 @@
+---
+description: Wiki/需求文档以追加为主；大改动先确认；不默默删改已发布结论
+alwaysApply: true
+---
+
+# Plan 与文档完整性（本仓库）
+
+## 核心铁律
+
+- **`wiki/`**、`wiki/log.md`：遵循根目录 `AGENTS.md` —— `log.md` **只追加**；ingest/query/lint 流程不变
+- **`REQUIREMENTS.md`**：需求与边界变更可改对应条目，但**不得静默删除**已记录的验收标准；重大删减应在文档或 log 中说明原因
+- **高风险改动**（删改大量 `index.html` 计算逻辑、变更 `localStorage` 键契约、`R1–R5` 相关行为）应先与用户确认范围
+
+## 禁令
+
+- 禁止删除 `wiki/log.md` 历史条目
+- 禁止修改 `raw/` 下任何文件（只读）
+- 禁止未授权批量重写 `wiki/` 多页「整体替换」式改稿（应分条 append 或新页 + index 更新）
+
+## 命名与锚点
+
+- 新 Wiki 页遵守 `AGENTS.md` 约定；与产品行为不一致时须在页面写明差异
+
+## 依据
+
+方法论 *template-plan-integrity*，适配本仓 LLM Wiki 模式。

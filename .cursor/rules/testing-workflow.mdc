@@ -1,0 +1,30 @@
+---
+description: 改 index.html 行为须回归；优先 e2e；修 bug 先复现再改
+alwaysApply: true
+---
+
+# 测试工作流（本仓库）
+
+## 核心铁律
+
+- 对 **`index.html`** 的非纯注释/纯样式改动：须有关联验证
+- **Playwright E2E**：`e2e/*.spec.js`，脚本见根目录 `package.json`
+
+## 必须
+
+- 新功能或行为变更：为关键路径**新增或更新** E2E 断言（若适用）
+- 修计算/绑定类 bug：**先**用用例或最小手动步骤复现，再改脚本
+
+## 运行
+
+```bash
+npm run test:e2e
+```
+
+## 禁令
+
+- 禁止为合入而注释掉失败用例（除非同步修复或用户确认降级范围）
+
+## 依据
+
+方法论 *template-testing-workflow*；本仓无 `src/**` 单测目录，以 E2E 为主。

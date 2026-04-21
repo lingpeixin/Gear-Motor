@@ -6,11 +6,14 @@
 
 | 路径 | 角色 |
 |------|------|
+| `index.html`（根目录） | **单页应用**（关节模组计算相关）：与 `raw/` 无关，可随产品迭代直接修改；功能说明见 `wiki/joint-module-calculator.md` 与 `REQUIREMENTS.md`。 |
 | `raw/` | **原始资料**：文章剪藏、导出、PDF 转 md、用户笔记等。**只读**：可读取、永不修改其中文件。 |
 | `raw/assets/` | 剪藏文章的本地图片等附件（可选）。 |
 | `wiki/` | **Wiki**：由 Agent 创建与更新的 Markdown；人类主要阅读，Agent 负责写入与交叉引用。 |
 | `wiki/index.md` | 内容目录：每页链接 + 一行摘要 + 可选元数据（分类：实体、概念、来源摘要等）。 |
 | `wiki/log.md` | 时间线：仅追加；记录 ingest / query / lint（建议条目前缀 `## [YYYY-MM-DD]类型 \| 简述`）。 |
+| `.cursor/rules/*.mdc` | **Cursor Rules**：短约束（编码、测试、文档完整性、`index.html` 契约等），与「260424 工程方法论」卷五 Rules/Skills 治理思路对齐。 |
+| `.cursor/skills/*/SKILL.md` | **Cursor Skills**：关节模组单页 runbook、交付审计等长规程；按需由描述语义触发。 |
 
 ## Wiki 书写约定
 

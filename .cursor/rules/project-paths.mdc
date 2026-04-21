@@ -1,0 +1,20 @@
+---
+description: 脚本与配置中禁止写死本机绝对路径；跨平台路径用 Node path / URL
+alwaysApply: true
+---
+
+# 路径规约（本仓库）
+
+## 禁令
+
+- 禁止在仓库内源码、配置、测试里硬编码 `C:\...`、`/Users/...` 等本机绝对路径
+- 禁止无必要地用 `\\` 作为资源路径字面量（批处理豁免）
+
+## 必须
+
+- Node 脚本使用 `node:path` 的 `join`/`resolve`；ESM 下用 `import.meta.url` 解析相对文件
+- 用户通过浏览器打开 **`index.html`** 时，资源引用使用**相对路径**或与站点根一致的路径；不因 Windows/Linux 手工混用大小写路径
+
+## 依据
+
+方法论 *template-project-paths*。

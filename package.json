@@ -1,0 +1,13 @@
+{
+  "name": "joint-module-calc",
+  "private": true,
+  "description": "关节模组计算单页 + Playwright E2E",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

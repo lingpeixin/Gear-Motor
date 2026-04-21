@@ -14,6 +14,16 @@
 2. 在对话中说明「请按 AGENTS.md 对该资料做 **ingest**」。  
 3. 用 Obsidian 或其他编辑器打开 `wiki/` 查看图谱与链接（可选）。
 
+## 本仓库中的单页应用
+
+- 根目录 **`index.html`** 为「关节模组计算相关」单文件网页（输入：电机/齿轮/外壳/输出轴等；输出：性能、强度及部分占位模块）。功能与存储键说明见 [[joint-module-calculator]]；**边界、架构、需求基线、实现记录、验证**见仓库根目录 `REQUIREMENTS.md`（系统工程主记录）。
+
+### 单页应用文档入口
+
+- [[joint-module-calculator]]：功能、数据模型与存储键  
+- [[development-history]]：开发历程与工程/第一性原理建议  
+- [[system-engineering-template]]：可套用的系统工程开发框架  
+
 ## 相关文件
 
 - 全库目录：[[index]]  
